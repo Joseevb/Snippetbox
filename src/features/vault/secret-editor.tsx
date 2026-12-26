@@ -20,7 +20,10 @@ export function SecretEditor({ collection, snippet }: Readonly<EditorProps>) {
           account access or lose both your vault password and recovery key, the contents are lost.
           Collection names and activity remain visible.
         </p>
-        <p>Locks after five minutes of inactivity. Locking discards unsaved edits.</p>
+        <p>
+          Locks after five minutes of inactivity. Locking discards unsaved edits. Saves already sent
+          to the server can still finish.
+        </p>
         {!confirmed && (
           <label className="flex items-center gap-2">
             <Checkbox onCheckedChange={(v) => confirm(v === true)} />I understand the risk of

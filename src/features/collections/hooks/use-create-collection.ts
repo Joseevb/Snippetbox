@@ -8,7 +8,7 @@ import type { CollectionValues } from '../schemas/collection.schema';
 import { collectionFormSchema } from '../schemas/collection.schema';
 import { createCollection } from '../server/collections.functions';
 
-export function useCreateCollection(onCreated: (id: string) => void) {
+export function useCreateCollection() {
   const [{ user }, setLibrary] = useLibraryState();
   return useMutation(
     mutationOptions({
@@ -22,7 +22,6 @@ export function useCreateCollection(onCreated: (id: string) => void) {
       },
       onSuccess: (item, { snippetIds }) => {
         setLibrary((old) => addCollection(old, item, snippetIds));
-        onCreated(item.id);
       },
     }),
   );

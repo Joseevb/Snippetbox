@@ -5,7 +5,8 @@ import type { Entry } from './tree';
 import { joinPath, maxBytes, maxEntries } from './tree';
 
 const ignored = /^(?:\.git|node_modules|\.next|dist|\.DS_Store)$/i;
-const sensitive = /^(?:\.env(?:\..*)?|.*\.(?:pem|key))$/i;
+const sensitive =
+  /^(?:\.ssh|id_(?:rsa|dsa|ecdsa|ed25519|xmss)(?:_sk)?|\.env(?:\..*)?|.*\.(?:pem|key))$/i;
 
 export async function readFiles(files: Array<File>, folder: string, approve?: () => boolean) {
   const sensitiveFile = (file: File) =>

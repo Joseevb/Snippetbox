@@ -33,6 +33,7 @@ export function SnippetCard({
 }: Readonly<CardProps>) {
   const { session, contents, request } = useVault();
   const [revealed, reveal] = useState(false);
+  if (!expanded && revealed) reveal(false);
   const ready = !!contents[snippet.id];
   function secretControl() {
     if (!session) return <Button onClick={request}>Unlock vault</Button>;
@@ -108,7 +109,12 @@ export function SnippetCard({
           </Card>
         </Collapsible>
       </SnippetMenu>
-      <DeleteSnippet snippet={snippet} open={deleting} onOpenChange={setDeleting} />
+      <DeleteSnippet
+        snippetId={snippet.id}
+        title={snippet.title}
+        open={deleting}
+        onOpenChange={setDeleting}
+      />
     </>
   );
 }

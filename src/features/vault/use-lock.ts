@@ -6,6 +6,10 @@ import { getSession } from '#/lib/auth-client';
 export function useLock(owner: string | undefined, hide: boolean, lock: () => void) {
   useEffect(() => {
     if (!owner) return;
+    if (hide && document.hidden) {
+      lock();
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     const idle = 300_000;

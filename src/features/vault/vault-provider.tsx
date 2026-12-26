@@ -17,7 +17,13 @@ import { useLock } from './use-lock';
 import { VaultDialog } from './vault-dialog';
 
 type Contents = Record<string, SecretContent | null>;
-type Vault = { session: Session | null; contents: Contents; request: () => void; lock: () => void };
+type Vault = {
+  current: () => boolean;
+  session: Session | null;
+  contents: Contents;
+  request: () => void;
+  lock: () => void;
+};
 const Context = createContext<Vault | null>(null);
 export function useVault() {
   const vault = useContext(Context);
@@ -33,15 +39,22 @@ export function VaultProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [{ user, snippets }] = useLibraryState();
   const [session, setSession] = useState<Session | null>(null);
   const [dialog, setDialog] = useState(false);
-  const [contents, setContents] = useState<Contents>({});
-  // Cache only within this unlocked session. A replaced library row invalidates its entry.
-  const cache = useRef(new WeakMap<(typeof snippets)[number], SecretContent>());
+  // Key each decrypted value by the exact library row. Replacement invalidates it immediately.
+  const [cache, setCache] = useState(
+    () => new WeakMap<(typeof snippets)[number], SecretContent | null>(),
+  );
+  const [, refresh] = useState(0);
+  const contents: Contents = {};
+  for (const row of snippets) {
+    const value = cache.get(row);
+    if (value !== undefined) contents[row.id] = value;
+  }
   const epoch = useRef(0);
   const generation = epoch.current;
   const lock = useCallback(() => {
     epoch.current++;
-    cache.current = new WeakMap();
-    setContents({});
+    setCache(new WeakMap());
+
     setSession(null);
     setDialog(false);
   }, []);
@@ -49,31 +62,38 @@ export function VaultProvider({ children }: Readonly<{ children: ReactNode }>) {
   useEffect(() => {
     if (!session || !user) return;
     let cancelled = false;
-    const stale = () => cancelled || epoch.current !== generation;
-    async function hydrate(owner: string, key: CryptoKey) {
-      const next: Contents = {};
-      for (const row of snippets) {
-        if (cancelled) return;
-        if (!row.secret) continue;
-        const cached = cache.current.get(row);
-        if (cached) {
-          next[row.id] = cached;
-          continue;
-        }
+    const queue = snippets.filter((row) => row.secret && !cache.has(row)).values();
+    async function worker(owner: string, key: CryptoKey) {
+      for (;;) {
+        const { value: row, done } = queue.next();
+        if (done) return;
         const result = await Result.tryPromise(() => load(owner, row.id, key));
-        if (stale()) return;
-        if (result.isOk()) cache.current.set(row, result.value);
-        next[row.id] = result.isOk() ? result.value : null;
+        if (cancelled || epoch.current !== generation) return;
+        cache.set(row, result.isOk() ? result.value : null);
+        refresh((value) => value + 1);
       }
-      if (!stale()) setContents(next);
     }
-    hydrate(user.id, session.key);
+    for (let i = 0; i < 4; i++) worker(user.id, session.key);
     return () => {
       cancelled = true;
     };
-  }, [session, user, snippets, generation]);
+  }, [session, user, snippets, generation, cache]);
+  useEffect(
+    () => () => {
+      epoch.current++;
+    },
+    [],
+  );
   return (
-    <Context.Provider value={{ session, contents, request: () => setDialog(true), lock }}>
+    <Context.Provider
+      value={{
+        current: () => epoch.current === generation,
+        session,
+        contents,
+        request: () => setDialog(true),
+        lock,
+      }}
+    >
       {children}
       {dialog && user && (
         <VaultDialog
@@ -82,8 +102,9 @@ export function VaultProvider({ children }: Readonly<{ children: ReactNode }>) {
           close={() => setDialog(false)}
           accept={({ key, revision, hide }) => {
             if (epoch.current !== generation) return;
+            epoch.current++;
             setDialog(false);
-            cache.current = new WeakMap();
+            setCache(new WeakMap());
             setSession({ key, revision, hide });
           }}
         />

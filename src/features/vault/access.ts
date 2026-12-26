@@ -21,6 +21,7 @@ export async function accessVault(
       revision: record.revision,
       hide,
       recovery: null,
+      envelope: null,
     };
   }
   const password = String(form.get('password') ?? '');
@@ -36,8 +37,14 @@ export async function accessVault(
         backup,
       )
     : await createVault(userId, password, backup);
+  return { ...result, hide, revision: record?.revision ?? 0 };
+}
+export type PendingAccess = Awaited<ReturnType<typeof accessVault>>;
+export async function commitVault(userId: string, pending: PendingAccess): Promise<Session> {
+  const { key, hide, envelope } = pending;
+  if (!envelope) return { key, hide, revision: pending.revision };
   const revision = await writeVault({
-    data: { userId, previous: record?.revision ?? null, envelope: result.envelope },
+    data: { userId, previous: pending.revision || null, envelope },
   });
-  return { key: result.key, revision, hide, recovery: result.recovery };
+  return { key, revision, hide };
 }

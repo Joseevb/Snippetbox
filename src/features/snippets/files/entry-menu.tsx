@@ -34,7 +34,7 @@ export function EntryMenu({ children, path, folder, mode }: Readonly<Props>) {
                 search={{ path: mode.secret ? undefined : path }}
               >
                 <Pencil />
-                {folder ? 'Edit folder' : 'Edit file'}
+                {mode.secret ? 'Edit snippet' : folder ? 'Edit folder' : 'Edit file'}
               </Link>
             </ContextMenuItem>
           </ContextMenuGroup>

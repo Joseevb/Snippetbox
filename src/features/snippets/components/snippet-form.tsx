@@ -68,8 +68,18 @@ export function SnippetForm({
         secure || snippet?.secret
           ? await Result.tryPromise(() => saveSecret(value, snippet?.id))
           : await Result.tryPromise(() => mutation.mutateAsync(value));
+      if (result.isOk() && result.value === false)
+        setSubmitError(
+          formApi,
+          'The encoded secret is too large. Reduce the file contents or split the tree into smaller snippets.',
+        );
       if (result.isErr())
-        setSubmitError(formApi, 'Could not save snippet. Check your collections and retry.');
+        setSubmitError(
+          formApi,
+          secure
+            ? 'Could not save secret. If vault credentials changed, lock and unlock again. Locking discards unsaved edits.'
+            : 'Could not save snippet. Check your collections and retry.',
+        );
     },
   });
   const language = useSelector(form.store, (state) => state.values.language);

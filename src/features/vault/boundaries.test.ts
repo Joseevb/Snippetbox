@@ -27,7 +27,7 @@ it('disallows classification in ordinary writes', () => {
   }
 });
 it('requires explicit approval for sensitive files and always excludes Git', async () => {
-  const files = ['.env.local', 'server.pem', 'tls.key', '.git'].map(
+  const files = ['.env.local', 'server.pem', 'tls.key', 'id_rsa', 'id_ed25519', '.git'].map(
     (name) => new File(['test'], name),
   );
   expect((await readFiles(files, '')).isErr()).toBe(true);
@@ -37,6 +37,8 @@ it('requires explicit approval for sensitive files and always excludes Git', asy
     '.env.local',
     'server.pem',
     'tls.key',
+    'id_rsa',
+    'id_ed25519',
   ]);
 });
 it('rejects oversized ciphertext and unknown envelope versions', () => {

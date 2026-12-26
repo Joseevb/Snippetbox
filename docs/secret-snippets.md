@@ -3,9 +3,9 @@
 Sign in, choose **New snippet**, then turn on **Secret snippet** before entering content. Accept the warning. Use **Unlock vault** to set a unique password of at least 12 characters. Save the optional recovery key somewhere separate. The key appears once. This works with password, Google and GitHub accounts.
 
 - Classification is permanent for the entire tree. A previously saved ordinary snippet may already exist in backups. Rotate any credentials it exposed.
-- Use **Vault settings** to change the password. If you forget it, sign in and choose **Use recovery key** in the unlock dialog. Both flows replace the previous recovery option. Resetting the login password does not reset vault credentials.
+- Use **Vault settings** to change the password. If you forget it, sign in and choose **Use recovery key** in the unlock dialog. Both flows replace the previous recovery option. When generating a recovery key, confirm that you saved it to activate the change. Cancelling before confirmation leaves the previous credentials active. Resetting the login password does not reset vault credentials.
 - Permanently losing account access or both unlock credentials makes recovery impossible. No support override exists.
-- Locking discards unsaved secret edits. Lock manually, leave the library, sign out, or wait five idle minutes. You can also enable locking when the tab is hidden. Background browsers may suspend timers. Lock before stepping away.
+- Locking discards unsaved secret edits. Saves already sent to the server can still finish. Lock manually, leave the library, sign out, or wait five idle minutes. You can also enable locking when the tab is hidden. Background browsers may suspend timers. Lock before stepping away.
 - Unlocking decrypts all secrets locally for search. Titles and descriptions appear immediately. Reveal code explicitly. Copies can persist in clipboard history. Collection names are ordinary data. Keep sensitive information out of them.
 
 ## Design and operational limits

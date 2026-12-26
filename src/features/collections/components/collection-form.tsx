@@ -3,6 +3,7 @@ import { Result } from 'better-result';
 import { FormRenderer } from '#/components/form/form-renderer';
 import { FieldGroup } from '#/components/ui/field';
 import { useLibraryState } from '#/features/dashboard/library-provider';
+import { useVault } from '#/features/vault/vault-provider';
 import { defineFormConfig } from '#/lib/form/define-form-config';
 import { useAppForm } from '#/lib/form/form-hook';
 import { setSubmitError } from '#/lib/form/set-submit-error';
@@ -14,7 +15,8 @@ import { collectionFormSchema } from '../schemas/collection.schema';
 
 export function CollectionForm({ onCreated }: Readonly<{ onCreated: (id: string) => void }>) {
   const [{ snippets, collections }] = useLibraryState();
-  const mutation = useCreateCollection(onCreated);
+  const mutation = useCreateCollection();
+  const { contents } = useVault();
   const defaultValues: CollectionValues = { title: '', snippetIds: [] };
   const config = defineFormConfig<CollectionValues>()({
     title: {
@@ -28,7 +30,7 @@ export function CollectionForm({ onCreated }: Readonly<{ onCreated: (id: string)
       label: 'Snippets',
       placeholder: 'Search snippets to add…',
       emptyMessage: 'No matching snippets',
-      options: snippets.map((s) => ({ label: s.title, value: s.id })),
+      options: snippets.map((s) => ({ label: contents[s.id]?.title ?? s.title, value: s.id })),
     },
   });
   const form = useAppForm({
@@ -43,6 +45,7 @@ export function CollectionForm({ onCreated }: Readonly<{ onCreated: (id: string)
       const result = await Result.tryPromise(() => mutation.mutateAsync(value));
       if (result.isErr())
         setSubmitError(formApi, 'Could not create collection. Check the name and try again.');
+      else onCreated(result.value.id);
     },
   });
   return (

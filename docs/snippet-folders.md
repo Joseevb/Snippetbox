@@ -11,7 +11,7 @@ A snippet can hold a reusable directory tree. Collections organize whole snippet
 
 On desktop, drag the divider or focus it and use the arrow keys to resize the file tree. On narrow screens the tree sits above the source. Use the palette button to choose the syntax theme. The browser remembers the panel proportions and theme across the editor and previews.
 
-Uploads stay in the draft until save. The limit is 500 entries including folders and 2 MB of combined UTF-8 content, with at most 32 path components. The picker skips `.git`, `node_modules`, `.next`, `dist`, `.DS_Store`, `.env` and its variants, `*.pem` and `*.key`. Review the remaining files for secrets. Binary files and duplicate paths reject the batch. Guest libraries are subject to browser storage quotas.
+Uploads stay in the draft until save. The limit is 500 entries including folders and 2 MB of combined UTF-8 content, with at most 32 path components. The picker skips `.git`, `node_modules`, `.next`, `dist`, `.DS_Store`, `.env` and its variants, `*.pem`, `*.key`, `.ssh` and common SSH private key names. [Secret snippets](secret-snippets.md) can include environment and key files after explicit confirmation. Review the remaining files for secrets. Binary files and duplicate paths reject the batch. Guest libraries are subject to browser storage quotas.
 
 ## Persistence and local development
 

@@ -5,9 +5,9 @@ import { Button } from '#/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '#/components/ui/dialog';
 import { Input } from '#/components/ui/input';
 
-import type { Session, VaultRecord } from './access';
+import type { PendingAccess, Session, VaultRecord } from './access';
 
-import { accessVault } from './access';
+import { accessVault, commitVault } from './access';
 import { readVault } from './server/vault.functions';
 
 type Props = {
@@ -21,7 +21,7 @@ export function VaultDialog({ userId, session, close, accept }: Readonly<Props>)
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [recover, setRecover] = useState(false);
-  const [saved, setSaved] = useState<(Session & { recovery: string | null }) | null>(null);
+  const [saved, setSaved] = useState<PendingAccess | null>(null);
   useEffect(() => {
     Result.tryPromise(() => readVault({ data: { userId } })).then((result) => {
       if (result.isErr()) setError('Cannot load vault. Check your session and try again.');
@@ -32,6 +32,15 @@ export function VaultDialog({ userId, session, close, accept }: Readonly<Props>)
   let title = 'Unlock vault';
   if (record === null) title = 'Create vault';
   else if (session || recover) title = 'Change vault password';
+  async function finish(pending: PendingAccess) {
+    setBusy(true);
+    const result = await Result.tryPromise(() => commitVault(userId, pending));
+    setBusy(false);
+    if (result.isErr()) {
+      setSaved(null);
+      setError('Could not confirm the change. Reopen the vault and verify your credentials.');
+    } else accept(result.value);
+  }
   async function submit(data: FormData) {
     if (record === undefined || busy) return;
     if (update && data.get('password') !== data.get('confirm')) {
@@ -47,26 +56,28 @@ export function VaultDialog({ userId, session, close, accept }: Readonly<Props>)
     if (result.isErr())
       setError('Vault unavailable. Check your credentials and session, then retry.');
     else if (result.value.recovery) setSaved(result.value);
-    else accept(result.value);
+    else await finish(result.value);
   }
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy && !saved) close();
+        if (!open && !busy) close();
       }}
     >
-      <DialogContent showCloseButton={!busy && !saved} className="dark bg-library text-ink">
+      <DialogContent showCloseButton={!busy} className="dark bg-library text-ink">
         <DialogTitle>{saved ? 'Save your recovery key' : title}</DialogTitle>
         <DialogDescription>
           {saved
-            ? 'This key appears only once. Store it separately in a safe place. It replaces any previous recovery key.'
+            ? 'This key appears only once. Store it separately in a safe place. Confirm to activate it and replace any previous recovery key.'
             : 'Use a separate vault password. Losing account access or both unlock credentials permanently locks your secrets. Locking discards unsaved secret edits.'}
         </DialogDescription>
         {saved ? (
           <>
             <code className="rounded bg-editor p-3 break-all select-all">{saved.recovery}</code>
-            <Button onClick={() => accept(saved)}>I saved my recovery key</Button>
+            <Button disabled={busy} onClick={() => finish(saved)}>
+              I saved my recovery key
+            </Button>
           </>
         ) : (
           record !== undefined && (
