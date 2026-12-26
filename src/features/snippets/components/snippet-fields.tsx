@@ -28,6 +28,7 @@ const languageOptions = [
 ].map((label) => ({ label, value: label.toLowerCase() }));
 
 interface SnippetFieldOptions {
+  secure: boolean;
   multiple: boolean;
   path: string | undefined;
   onPending: (pending: boolean) => void;
@@ -39,6 +40,7 @@ interface SnippetFieldOptions {
 export function snippetFields({
   onPending,
   path,
+  secure,
   multiple,
   collections,
   language,
@@ -66,7 +68,9 @@ export function snippetFields({
     },
     files: {
       type: 'custom-field',
-      render: () => <FilesField initialPath={path} onPending={onPending} language={language} />,
+      render: () => (
+        <FilesField secure={secure} initialPath={path} onPending={onPending} language={language} />
+      ),
     },
     code: {
       type: 'custom-field',

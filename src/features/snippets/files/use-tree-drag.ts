@@ -17,7 +17,7 @@ export function useTreeDrag(move: MoveEntry | undefined, expand: (path: string) 
       draggable: true,
       onDragStart(event: DragEvent) {
         event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('application/x-snippetbox-path', path);
+        event.dataTransfer.setData('application/x-snippetbox-path', 'move');
         setSource(path);
       },
       onDragEnd: reset,

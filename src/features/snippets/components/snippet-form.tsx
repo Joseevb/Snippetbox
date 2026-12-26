@@ -9,6 +9,7 @@ import { FieldGroup } from '#/components/ui/field';
 import { CollectionForm } from '#/features/collections/components/collection-form';
 import { DashboardDialog } from '#/features/dashboard/components/dashboard-dialog';
 import { useLibraryState } from '#/features/dashboard/library-provider';
+import { useSaveSecret } from '#/features/vault/use-save-secret';
 import { useAppForm } from '#/lib/form/form-hook';
 import { setSubmitError } from '#/lib/form/set-submit-error';
 
@@ -32,11 +33,17 @@ export type EditorProps = {
   snippet?: Snippet;
   path?: string | undefined;
 };
-export function SnippetForm({ collection, snippet, path }: Readonly<EditorProps>) {
+export function SnippetForm({
+  collection,
+  snippet,
+  path,
+  secure = false,
+}: Readonly<EditorProps & { secure?: boolean }>) {
   const [{ collections, user, memberships }] = useLibraryState();
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState(false);
-  const mutation = useSaveSnippet(snippet);
+  const saveSecret = useSaveSecret();
+  const mutation = useSaveSnippet(secure ? undefined : snippet);
   const [initial] = useState<SnippetValues>(() => {
     if (snippet)
       return {
@@ -57,7 +64,10 @@ export function SnippetForm({ collection, snippet, path }: Readonly<EditorProps>
     defaultValues: initial,
     validators: { onSubmit: snippetFormSchema },
     onSubmit: async ({ value, formApi }) => {
-      const result = await Result.tryPromise(() => mutation.mutateAsync(value));
+      const result =
+        secure || snippet?.secret
+          ? await Result.tryPromise(() => saveSecret(value, snippet?.id))
+          : await Result.tryPromise(() => mutation.mutateAsync(value));
       if (result.isErr())
         setSubmitError(formApi, 'Could not save snippet. Check your collections and retry.');
     },
@@ -65,6 +75,7 @@ export function SnippetForm({ collection, snippet, path }: Readonly<EditorProps>
   const language = useSelector(form.store, (state) => state.values.language);
   const multiple = useSelector(form.store, (state) => state.values.files.length > 0);
   const config = snippetFields({
+    secure,
     multiple,
     path,
     onPending: setPending,
@@ -77,6 +88,8 @@ export function SnippetForm({ collection, snippet, path }: Readonly<EditorProps>
     <>
       <form.AppForm>
         <form
+          autoComplete="off"
+          spellCheck={false}
           onSubmit={(event) => {
             event.preventDefault();
             if (!pending) form.handleSubmit();
