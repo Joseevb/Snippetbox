@@ -64,3 +64,10 @@ it('loads pre-folder guest libraries as single snippets', () => {
   expect(snippet?.files).toEqual([]);
   expect(snippet?.code).toBe('1 + 1');
 });
+
+it('rejects secret records in guest storage and account imports', () => {
+  const forged = { ...library, snippets: library.snippets.map((s) => ({ ...s, secret: true })) };
+  expect(() => serializeLibrary(forged)).toThrow();
+  expect(() => readLibrary(JSON.stringify(forged))).toThrow();
+  expect(importSchema.safeParse(forged).success).toBe(false);
+});
