@@ -3,6 +3,7 @@ import { Outlet, createFileRoute } from '@tanstack/react-router';
 import { CodeThemeProvider } from '#/components/providers/code-theme';
 import { loadLibrary } from '#/features/dashboard/lib/load-library';
 import { LibraryProvider } from '#/features/dashboard/library-provider';
+import { VaultProvider } from '#/features/vault/vault-provider';
 
 export const Route = createFileRoute('/_library')({
   loader: loadLibrary,
@@ -16,7 +17,9 @@ function LibraryLayout() {
   return (
     <LibraryProvider key={initial.user?.id ?? 'guest'} initial={initial}>
       <CodeThemeProvider>
-        <Outlet />
+        <VaultProvider>
+          <Outlet />
+        </VaultProvider>
       </CodeThemeProvider>
     </LibraryProvider>
   );

@@ -63,6 +63,11 @@ function SignOutButton() {
   const [failed, setFailed] = useState(false);
   async function logout() {
     const result = await authResult(() => signOut());
+    if (result.isOk()) {
+      const channel = new BroadcastChannel('snippetbox-lock');
+      channel.postMessage('logout');
+      channel.close();
+    }
     if (result.isErr()) setFailed(true);
     else await navigate({ to: '/', replace: true });
   }
