@@ -24,29 +24,31 @@ export const snippetViewsRepository = {
       catch: (cause) => new snippetViewErrors.Persistence({ operation: 'select', cause }),
     }),
   record: ({ snippetId, userId }: View) =>
-    Result.gen(function* () {
-      const view = yield* Result.try({
-        try: () =>
-          db.transaction((tx) => {
-            const snippet = tx
-              .select({ id: snippets.id })
-              .from(snippets)
-              .where(and(eq(snippets.id, snippetId), eq(snippets.userId, userId)))
-              .get();
-            if (!snippet) return;
-            const viewedAt = new Date();
-            return tx
-              .insert(snippetViews)
-              .values({ snippetId, userId, viewedAt })
-              .onConflictDoUpdate({
-                target: [snippetViews.userId, snippetViews.snippetId],
-                set: { viewedAt },
-              })
-              .returning()
-              .get();
-          }),
-        catch: (cause) => new snippetViewErrors.Persistence({ operation: 'create', cause }),
-      });
+    Result.gen(async function* () {
+      const view = yield* Result.await(
+        Result.tryPromise({
+          try: () =>
+            db.transaction(async (tx) => {
+              const snippet = await tx
+                .select({ id: snippets.id })
+                .from(snippets)
+                .where(and(eq(snippets.id, snippetId), eq(snippets.userId, userId)))
+                .get();
+              if (!snippet) return;
+              const viewedAt = new Date();
+              return tx
+                .insert(snippetViews)
+                .values({ snippetId, userId, viewedAt })
+                .onConflictDoUpdate({
+                  target: [snippetViews.userId, snippetViews.snippetId],
+                  set: { viewedAt },
+                })
+                .returning()
+                .get();
+            }),
+          catch: (cause) => new snippetViewErrors.Persistence({ operation: 'create', cause }),
+        }),
+      );
       if (!view) return yield* new snippetViewErrors.NotFound({ snippetId });
       return Result.ok(view);
     }),

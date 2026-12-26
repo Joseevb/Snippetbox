@@ -10,7 +10,7 @@ Sign in, choose **New snippet**, then turn on **Secret snippet** before entering
 
 ## Design and operational limits
 
-Use HTTPS and a trusted client. Run `vp run db:push` and restart the app so SQLite installs its triggers. Existing rows default to ordinary. Each secret has a placeholder row, a separate encrypted payload and an owner-bound foreign key. Server functions authenticate the owner and compare the vault revision on writes. The revision prevents stale credential changes. Concurrent snippet edits still use last-write-wins semantics.
+Use HTTPS and a trusted client. Run `vp run db:migrate` to install the vault triggers. Existing rows default to ordinary. Each secret has a placeholder row, a separate encrypted payload and an owner-bound foreign key. Server functions authenticate the owner and compare the vault revision on writes. The revision prevents stale credential changes. Concurrent snippet edits still use last-write-wins semantics.
 
 Version 1 uses Argon2id with a 16-byte salt, 64 MiB, three iterations and four lanes to derive a 256-bit wrapping key in the browser. The random 256-bit vault key is independently wrapped by password and optional random recovery key. Each save generates a fresh 256-bit content key. AES-GCM uses random 96-bit nonces and authenticates version, purpose, owner and, for snippet payloads, record ID. Password changes rewrap the vault key. They cannot revoke earlier backups or keys already held by another device.
 

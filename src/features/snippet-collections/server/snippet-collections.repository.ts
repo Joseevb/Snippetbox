@@ -52,28 +52,35 @@ export const snippetCollectionsRepository = {
       catch: (cause) => new snippetCollectionErrors.Persistence({ operation: 'select', cause }),
     }),
   add: (data: Membership) =>
-    Result.gen(function* () {
+    Result.gen(async function* () {
       const { snippetId, collectionId, userId } = data;
-      const rows = yield* Result.try({
-        try: () =>
-          db.transaction((tx) => {
-            const pair = tx
-              .select({ snippetId: snippets.id, collectionId: collections.id })
-              .from(snippets)
-              .innerJoin(collections, eq(collections.userId, snippets.userId))
-              .where(
-                and(
-                  eq(snippets.userId, userId),
-                  eq(snippets.id, snippetId),
-                  eq(collections.id, collectionId),
-                ),
-              )
-              .get();
-            if (!pair) return;
-            return tx.insert(memberships).values(data).onConflictDoNothing().returning().all();
-          }),
-        catch: (cause) => new snippetCollectionErrors.Persistence({ operation: 'create', cause }),
-      });
+      const rows = yield* Result.await(
+        Result.tryPromise({
+          try: () =>
+            db.transaction(async (tx) => {
+              const pair = await tx
+                .select({ snippetId: snippets.id, collectionId: collections.id })
+                .from(snippets)
+                .innerJoin(collections, eq(collections.userId, snippets.userId))
+                .where(
+                  and(
+                    eq(snippets.userId, userId),
+                    eq(snippets.id, snippetId),
+                    eq(collections.id, collectionId),
+                  ),
+                )
+                .get();
+              if (!pair) return;
+              return await tx
+                .insert(memberships)
+                .values(data)
+                .onConflictDoNothing()
+                .returning()
+                .all();
+            }),
+          catch: (cause) => new snippetCollectionErrors.Persistence({ operation: 'create', cause }),
+        }),
+      );
       if (!rows) return yield* new snippetCollectionErrors.NotFound({ snippetId, collectionId });
       return Result.ok(rows);
     }),

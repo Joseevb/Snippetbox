@@ -21,31 +21,30 @@ function contentKey({ title, language, code, description, files }: Item) {
 }
 
 export function copyLibrary(userId: string, data: Content) {
-  return db.transaction((tx) => {
+  return db.transaction(async (tx) => {
     const byTitle = new Map(
-      tx
-        .select()
-        .from(collections)
-        .where(eq(collections.userId, userId))
-        .all()
-        .map((row) => [row.title, row.id]),
+      (await tx.select().from(collections).where(eq(collections.userId, userId)).all()).map(
+        (row) => [row.title, row.id],
+      ),
     );
     const byContent = new Map(
-      tx
-        .select()
-        .from(snippets)
-        .where(and(eq(snippets.userId, userId), eq(snippets.secret, false)))
-        .all()
-        .map((row) => [contentKey(row), row.id]),
+      (
+        await tx
+          .select()
+          .from(snippets)
+          .where(and(eq(snippets.userId, userId), eq(snippets.secret, false)))
+          .all()
+      ).map((row) => [contentKey(row), row.id]),
     );
     const folderIds = new Map<string, string>();
     const snippetIds = new Map<string, string>();
-    let added = 0;
+    const newCollections: Array<typeof collections.$inferInsert> = [];
+    const newSnippets: Array<typeof snippets.$inferInsert> = [];
     for (const { title, id } of data.collections) {
       let target = byTitle.get(title);
       if (!target) {
         target = crypto.randomUUID();
-        tx.insert(collections).values({ id: target, title, userId }).run();
+        newCollections.push({ id: target, title, userId });
         byTitle.set(title, target);
       }
       folderIds.set(id, target);
@@ -55,23 +54,20 @@ export function copyLibrary(userId: string, data: Content) {
       let target = byContent.get(key);
       if (!target) {
         target = crypto.randomUUID();
-        tx.insert(snippets)
-          .values({ ...item, id: target, userId })
-          .run();
+        newSnippets.push({ ...item, id: target, userId });
         byContent.set(key, target);
-        added++;
       }
       snippetIds.set(item.id, target);
     }
-    for (const link of data.memberships) {
+    const links = data.memberships.map((link) => {
       const snippetId = snippetIds.get(link.snippetId);
       const collectionId = folderIds.get(link.collectionId);
       if (!snippetId || !collectionId) throw new Error('Invalid collection membership');
-      tx.insert(snippetsToCollections)
-        .values({ userId, snippetId, collectionId })
-        .onConflictDoNothing()
-        .run();
-    }
-    return { added };
+      return { userId, snippetId, collectionId };
+    });
+    if (newCollections.length) await tx.insert(collections).values(newCollections);
+    if (newSnippets.length) await tx.insert(snippets).values(newSnippets);
+    if (links.length) await tx.insert(snippetsToCollections).values(links).onConflictDoNothing();
+    return { added: newSnippets.length };
   });
 }

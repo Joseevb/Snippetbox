@@ -51,17 +51,17 @@ export const collectionsRepository = {
     }),
 
   create: (data: CreateCollectionsData, snippetIds: ReadonlyArray<string> = []) =>
-    Result.try({
+    Result.tryPromise({
       try: () =>
-        db.transaction((tx) => {
-          const row = tx.insert(collections).values(data).returning().get();
+        db.transaction(async (tx) => {
+          const row = await tx.insert(collections).values(data).returning().get();
           // The composite foreign keys validate both owners before this transaction commits.
           const links = Array.from(new Set(snippetIds), (snippetId) => ({
             collectionId: row.id,
             snippetId,
             userId: data.userId,
           }));
-          if (links.length) tx.insert(snippetsToCollections).values(links).run();
+          if (links.length) await tx.insert(snippetsToCollections).values(links).run();
           return [row];
         }),
       catch: (cause) => new collectionErrors.Persistence({ operation: 'create', cause }),
@@ -96,7 +96,10 @@ export const collectionsRepository = {
   delete: (id: string, userId: string) =>
     Result.tryPromise({
       try: () =>
-        db.delete(collections).where(and(eq(collections.id, id), eq(collections.userId, userId))),
+        db
+          .delete(collections)
+          .where(and(eq(collections.id, id), eq(collections.userId, userId)))
+          .returning({ id: collections.id }),
       catch: (cause) =>
         new collectionErrors.Persistence({
           operation: 'delete',
