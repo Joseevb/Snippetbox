@@ -11,10 +11,11 @@ import { FileWorkspace } from './file-workspace';
 import { languageOf } from './tree';
 
 export function FilePreview({
+  secret,
   snippetId,
   entries,
   language,
-}: Readonly<{ snippetId: string; entries: Array<Entry>; language: string }>) {
+}: Readonly<{ secret: boolean; snippetId: string; entries: Array<Entry>; language: string }>) {
   const [selected, setSelected] = useState(
     () => entries.find((item) => item.content !== null)?.path ?? '',
   );
@@ -23,7 +24,7 @@ export function FilePreview({
     <FileWorkspace
       tree={
         <FileTree
-          menu={{ snippetId }}
+          menu={{ snippetId, secret }}
           entries={entries}
           selected={selected}
           onSelect={setSelected}
