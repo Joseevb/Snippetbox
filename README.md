@@ -255,3 +255,19 @@ You can learn more about all of the offerings from TanStack in the [TanStack doc
 For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).
 
 See [Secret snippets](docs/secret-snippets.md) for vault setup, recovery and security limits.
+## Pull request validation
+
+GitHub Actions runs two checks on pull requests and merge groups.
+
+- **vp check** verifies formatting, lint and types.
+- **changed-line coverage** runs the entire test suite and requires at least 90% line coverage across changed executable JavaScript and TypeScript under `src/`. Tests, declaration files and the generated route tree are excluded. Untested files count. Changes without executable lines still run all tests.
+
+To reproduce locally with a current `origin/main`, commit your changes and run
+
+```sh
+vp check
+vp test --run --coverage
+vpx ./scripts/check-coverage.ts "$(git merge-base origin/main HEAD)"
+```
+
+CI compares the proposed merge to its base SHA. The log lists uncovered line numbers. To block merging on failure, protect `main` with a ruleset requiring pull requests and both status checks above from GitHub Actions. Require up-to-date branches and leave the bypass list empty. Private repositories need a GitHub plan that supports protection.
