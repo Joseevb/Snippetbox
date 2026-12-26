@@ -2,17 +2,22 @@
 
 Start with the [local setup](../README.md#run-locally). Keep server settings in the environment or an uncommitted `.env.local`. Restart after changes. Omit unused optional values because [environment validation](../src/env.ts) treats empty strings as values.
 
-## Local database and authentication
+## Turso Cloud and authentication
 
 | Variable             | Value                                                                                  |
 | -------------------- | -------------------------------------------------------------------------------------- |
-| `DATABASE_URL`       | SQLite file path. Set it explicitly for Drizzle Kit. The app defaults to `./dev.db`.   |
+| `TURSO_DATABASE_URL` | Database URL beginning with `libsql://`.                                               |
+| `TURSO_AUTH_TOKEN`   | Database token with read and write access. Keep it server-side.                        |
 | `BETTER_AUTH_URL`    | App origin including scheme and port, such as `http://localhost:3000`                  |
 | `BETTER_AUTH_SECRET` | A randomly generated secret of at least 32 characters. Keep it stable across restarts. |
 
-Run `vp run db:push` from the repository root for a new local database. The [Drizzle configuration](../drizzle.config.ts) reads `.env.local` and `.env`. The [schema](../src/db/schema.ts) includes the [Better Auth tables](../src/db/auth-schema.ts). The app enables SQLite foreign keys when it [opens the database](../src/db/index.ts).
+Use separate development and production databases. In the [Turso dashboard](https://app.turso.tech), create a libSQL database near the app, copy its URL and generate a database token. Use both variables for the server and Drizzle Kit. Run `vp run db:migrate` with schema permissions. Schema push alone skips the vault triggers.
 
-If a table is missing, check that the server and Drizzle point to the same file. Back up databases containing real data and review schema changes before applying them.
+### Switching Railway
+
+1. Back up the current SQLite database and keep the volume until the switch is verified. For an empty library, start with a fresh Turso database. To preserve data, pause writes, take a consistent SQLite backup and import it into a new Turso database including the Drizzle migration history. If the schema was created by push without migration history, reconcile it before running migrations.
+2. Set both Turso variables on the Snippetbox service. Keep the existing Better Auth secret and public HTTPS origin. Remove the old file path variable. Use `vp run build` for the build and `vp run db:migrate` for pre-deploy. Start with `bun .output/server/index.mjs`.
+3. Check `PRAGMA foreign_keys` returns 1 and `PRAGMA foreign_key_check` returns no rows. Compare account and snippet counts, sign in, open a vault and test a write before resuming traffic. If verification fails, roll back to the previous app and volume before accepting writes.
 
 ## Optional social sign-in
 
@@ -42,4 +47,4 @@ vp run build
 bun .output/server/index.mjs
 ```
 
-The Nitro server uses Bun's SQLite driver. Set `PORT` to change the listening port. For a hosted instance, use the public HTTPS origin for Better Auth and a persistent, writable path for SQLite outside the build output.
+Set `PORT` to change the listening port.

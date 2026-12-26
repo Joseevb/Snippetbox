@@ -61,13 +61,13 @@ export const snippetsRepository = {
     }),
 
   create: (data: CreateSnippetsData, collectionIds: ReadonlyArray<string> = []) =>
-    Result.try({
+    Result.tryPromise({
       try: () =>
-        db.transaction((tx) => {
-          const row = tx.insert(snippets).values(data).returning().get();
+        db.transaction(async (tx) => {
+          const row = await tx.insert(snippets).values(data).returning().get();
           // The composite foreign keys validate both owners before this transaction commits.
           const links = membershipRows(row.id, data.userId, collectionIds);
-          if (links.length) tx.insert(snippetsToCollections).values(links).run();
+          if (links.length) await tx.insert(snippetsToCollections).values(links).run();
           return [row];
         }),
       catch: (cause) => new snippetErrors.Persistence({ operation: 'create', cause }),
@@ -82,10 +82,10 @@ export const snippetsRepository = {
     >,
     collectionIds: ReadonlyArray<string>,
   ) =>
-    Result.try({
+    Result.tryPromise({
       try: () =>
-        db.transaction((tx) => {
-          const row = tx
+        db.transaction(async (tx) => {
+          const row = await tx
             .update(snippets)
             .set(data)
             .where(
@@ -94,7 +94,8 @@ export const snippetsRepository = {
             .returning()
             .get();
           if (!row) return undefined;
-          tx.delete(snippetsToCollections)
+          await tx
+            .delete(snippetsToCollections)
             .where(
               and(
                 eq(snippetsToCollections.snippetId, id),
@@ -103,7 +104,7 @@ export const snippetsRepository = {
             )
             .run();
           const links = membershipRows(id, userId, collectionIds);
-          if (links.length) tx.insert(snippetsToCollections).values(links).run();
+          if (links.length) await tx.insert(snippetsToCollections).values(links).run();
           return row;
         }),
       catch: (cause) => new snippetErrors.Persistence({ operation: 'update', cause }),
@@ -144,7 +145,11 @@ export const snippetsRepository = {
 
   delete: (id: string, userId: string) =>
     Result.tryPromise({
-      try: () => db.delete(snippets).where(and(eq(snippets.id, id), eq(snippets.userId, userId))),
+      try: () =>
+        db
+          .delete(snippets)
+          .where(and(eq(snippets.id, id), eq(snippets.userId, userId)))
+          .returning({ id: snippets.id }),
       catch: (cause) =>
         new snippetErrors.Persistence({
           operation: 'delete',

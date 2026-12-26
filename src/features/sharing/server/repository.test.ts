@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { readFileSync, readdirSync } from 'node:fs';
-import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite-plus/test';
 
 import { users } from '#/db/auth-schema';
 import { db } from '#/db/index';
@@ -10,14 +9,14 @@ import {
   shareRevocations,
   snippets,
 } from '#/db/schema';
+import { closeTestDatabase, migrateTestDatabase } from '#/db/testing';
 
 import { editSchema } from '../schema';
 import { editShared, issueLink, readLink, revokeLinks } from './repository';
 
-vi.mock('#/env', () => ({ env: { BETTER_AUTH_SECRET: 'local-only-share-test-key-123456789' } }));
-vi.mock('#/db/index', async () => {
-  const { drizzle } = await import('drizzle-orm/node-sqlite');
-  return { db: drizzle(':memory:') };
+vi.mock('#/env', async () => {
+  const { createTestEnv } = await import('#/db/testing');
+  return createTestEnv();
 });
 const owner = 'alice';
 const id = crypto.randomUUID();
@@ -35,14 +34,14 @@ const content = {
 };
 const revision = Date.now() - 5000;
 
-for (const name of readdirSync('drizzle').sort()) {
-  db.$client.exec(readFileSync('drizzle/' + name + '/migration.sql', 'utf8'));
-}
-beforeEach(() => {
-  db.insert(users)
+beforeAll(() => migrateTestDatabase(db));
+afterAll(() => closeTestDatabase(db));
+beforeEach(async () => {
+  await db
+    .insert(users)
     .values({ id: owner, email: 'a@example.org', name: 'A', createdAt: new Date() })
     .run();
-  db.insert(collections).values({ id: folder, userId: owner, title: 'Examples' }).run();
+  await db.insert(collections).values({ id: folder, userId: owner, title: 'Examples' }).run();
   const base = {
     userId: owner,
     title: 'Example',
@@ -50,7 +49,8 @@ beforeEach(() => {
     language: 'typescript',
     updatedAt: new Date(revision),
   };
-  db.insert(snippets)
+  await db
+    .insert(snippets)
     .values([
       { ...base, id },
       { ...base, id: unrelated },
@@ -64,61 +64,65 @@ beforeEach(() => {
       },
     ])
     .run();
-  db.insert(members)
+  await db
+    .insert(members)
     .values([id, hidden].map((snippetId) => ({ snippetId, collectionId: folder, userId: owner })))
     .run();
 });
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
-  db.delete(users).where(eq(users.id, owner)).run();
+  await db.delete(users).where(eq(users.id, owner)).run();
 });
 
-it('only issues and revokes ordinary resources for the owner', () => {
-  expect(() => issueLink(invite, 'other')).toThrow();
-  expect(() => issueLink(collection, 'other')).toThrow();
-  expect(() => issueLink({ ...invite, id: hidden }, owner)).toThrow();
-  expect(() => revokeLinks(invite, 'other')).toThrow();
-  const token = issueLink(invite, owner);
-  expect(db.select().from(shareRevocations).all()).toEqual([]);
-  expect(readLink(token)?.items).toEqual([
+it('only issues and revokes ordinary resources for the owner', async () => {
+  await expect(issueLink(invite, 'other')).rejects.toThrow();
+  await expect(issueLink(collection, 'other')).rejects.toThrow();
+  await expect(issueLink({ ...invite, id: hidden }, owner)).rejects.toThrow();
+  await expect(revokeLinks(invite, 'other')).rejects.toThrow();
+  const token = await issueLink(invite, owner);
+  expect(await db.select().from(shareRevocations).all()).toEqual([]);
+  expect((await readLink(token))?.items).toEqual([
     { ...content, id, revision, title: 'Example', language: 'typescript', code: 'original' },
   ]);
-  expect(editShared({ token, id, revision, content })).toBe(false);
+  expect(await editShared({ token, id, revision, content })).toBe(false);
   for (const invalid of ['x', token + '.more', token.slice(0, -2) + '!!', 'A' + token.slice(1)])
-    expect(readLink(invalid)).toBeNull();
-  db.delete(snippets).where(eq(snippets.id, id)).run();
-  expect(readLink(token)).toBeNull();
+    expect(await readLink(invalid)).toBeNull();
+  await db.delete(snippets).where(eq(snippets.id, id)).run();
+  expect(await readLink(token)).toBeNull();
 });
-it('enforces expiry for reads and writes and supports permanent links until revoked', () => {
-  vi.useFakeTimers();
-  const temporary = issueLink({ ...invite, lifetime: 'hour', access: 'write' }, owner);
-  const permanent = issueLink({ ...invite, lifetime: 'permanent' }, owner);
-  vi.advanceTimersByTime(3600000);
-  expect(readLink(temporary)).toBeNull();
-  expect(editShared({ token: temporary, id, revision, content })).toBe(false);
-  expect(readLink(permanent)?.expires).toBeNull();
-  revokeLinks(invite, owner);
-  expect(readLink(permanent)).toBeNull();
-  const renewed = issueLink(invite, owner);
-  expect(readLink(renewed)).toBeTruthy();
-  revokeLinks(invite, owner);
-  expect(readLink(renewed)).toBeNull();
+it('enforces expiry for reads and writes and supports permanent links until revoked', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const temporary = await issueLink({ ...invite, lifetime: 'hour', access: 'write' }, owner);
+  const permanent = await issueLink({ ...invite, lifetime: 'permanent' }, owner);
+  vi.setSystemTime(Date.now() + 3600000);
+  expect(await readLink(temporary)).toBeNull();
+  expect(await editShared({ token: temporary, id, revision, content })).toBe(false);
+  expect((await readLink(permanent))?.expires).toBeNull();
+  await revokeLinks(invite, owner);
+  expect(await readLink(permanent)).toBeNull();
+  const renewed = await issueLink(invite, owner);
+  expect(await readLink(renewed)).toBeTruthy();
+  await revokeLinks(invite, owner);
+  expect(await readLink(renewed)).toBeNull();
 });
-it('checks current membership on every edit and excludes vault metadata', () => {
-  const token = issueLink(collection, owner);
-  expect(readLink(token)?.items.map((i) => i.id)).toEqual([id]);
+it('checks current membership on every edit and excludes vault metadata', async () => {
+  const token = await issueLink(collection, owner);
+  expect((await readLink(token))?.items.map((i) => i.id)).toEqual([id]);
   for (const target of [hidden, unrelated])
-    expect(editShared({ token, id: target, revision, content })).toBe(false);
-  db.delete(members).where(eq(members.snippetId, id)).run();
-  expect(editShared({ token, id, revision, content })).toBe(false);
-  expect(readLink(token)?.items).toEqual([]);
-  db.insert(members).values({ snippetId: unrelated, userId: owner, collectionId: folder }).run();
-  expect(editShared({ token, id: unrelated, revision, content })).toBe(true);
-  expect(readLink(token)?.items[0]?.title).toBe('Updated');
-  expect(editShared({ token, id: unrelated, revision, content })).toBe(false);
+    expect(await editShared({ token, id: target, revision, content })).toBe(false);
+  await db.delete(members).where(eq(members.snippetId, id)).run();
+  expect(await editShared({ token, id, revision, content })).toBe(false);
+  expect((await readLink(token))?.items).toEqual([]);
+  await db
+    .insert(members)
+    .values({ snippetId: unrelated, userId: owner, collectionId: folder })
+    .run();
+  expect(await editShared({ token, id: unrelated, revision, content })).toBe(true);
+  expect((await readLink(token))?.items[0]?.title).toBe('Updated');
+  expect(await editShared({ token, id: unrelated, revision, content })).toBe(false);
 });
-it('edits a tree without granting owner permissions or replacing membership', () => {
-  const token = issueLink({ ...invite, access: 'write' }, owner);
+it('edits a tree without granting owner permissions or replacing membership', async () => {
+  const token = await issueLink({ ...invite, access: 'write' }, owner);
   const change = {
     id,
     token,
@@ -128,8 +132,16 @@ it('edits a tree without granting owner permissions or replacing membership', ()
   expect(
     editSchema.safeParse({ ...change, content: { ...content, userId: 'other' } }).success,
   ).toBe(false);
-  expect(editShared({ ...change, id: unrelated })).toBe(false);
-  expect(editShared(editSchema.parse(change))).toBe(true);
-  expect(readLink(token)?.items[0]?.files).toEqual(change.content.files);
-  expect(db.select().from(members).all()).toHaveLength(2);
+  expect(await editShared({ ...change, id: unrelated })).toBe(false);
+  expect(await editShared(editSchema.parse(change))).toBe(true);
+  expect((await readLink(token))?.items[0]?.files).toEqual(change.content.files);
+  expect(await db.select().from(members).all()).toHaveLength(2);
+});
+
+it('rejects a revoked collection edit even when the snippet revision is current', async () => {
+  const token = await issueLink(collection, owner);
+  await revokeLinks(collection, owner);
+  expect(await editShared({ token, id, revision, content })).toBe(false);
+  const renewed = await issueLink(collection, owner);
+  expect((await readLink(renewed))?.items[0]?.code).toBe('original');
 });

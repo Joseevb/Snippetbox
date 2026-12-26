@@ -15,7 +15,7 @@ Uploads stay in the draft until save. The limit is 500 entries including folders
 
 ## Persistence and local development
 
-The Drizzle schema stores the tree as JSON in `snippets.files`. Run `vp run db:push` to create or update the local SQLite database. Local development data is disposable and the database can be regenerated when needed. Existing browser libraries default to an empty file list.
+The Drizzle schema stores the tree as JSON in `snippets.files`. Run `vp run db:migrate` to update the configured Turso database. Existing browser libraries default to an empty file list.
 
 - Single snippet — `files = []` and source in `code`.
 - Tree snippet — `code = ""` and one or more files. Paths are relative to the snippet root. A null content value means a directory. An empty string means an empty file.

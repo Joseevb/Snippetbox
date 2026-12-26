@@ -1,6 +1,6 @@
 # Development
 
-Follow the [quick start](../README.md#run-locally) first. Use `vpr dev` or `vp run dev` for the project's Bun wrapper. The built-in `vp dev` bypasses that script.
+Follow the [quick start](../README.md#run-locally) first. Use `vpr dev` or `vp run dev` to start the development server.
 
 ## Find the code
 

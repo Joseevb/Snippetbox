@@ -63,8 +63,8 @@ export const createSnippet = authenticatedPostServerFn
       .extend({ collectionIds: z.array(z.uuid()).optional() })
       .superRefine(validateContent),
   )
-  .handler(({ data: { collectionIds, ...snippet }, context: { user } }) =>
-    unwrapResult(snippetsRepository.create({ ...snippet, userId: user.id }, collectionIds)),
+  .handler(async ({ data: { collectionIds, ...snippet }, context: { user } }) =>
+    unwrapResult(await snippetsRepository.create({ ...snippet, userId: user.id }, collectionIds)),
   );
 
 export const replaceSnippet = authenticatedPostServerFn
@@ -75,7 +75,7 @@ export const replaceSnippet = authenticatedPostServerFn
     }),
   )
   .handler(
-    ({
+    async ({
       data: {
         snippetId,
         values: { collectionIds, ...fields },
@@ -83,7 +83,7 @@ export const replaceSnippet = authenticatedPostServerFn
       context: { user },
     }) => {
       const row = unwrapResult(
-        snippetsRepository.replace(snippetId, user.id, fields, collectionIds),
+        await snippetsRepository.replace(snippetId, user.id, fields, collectionIds),
       );
       if (!row) throw notFound();
       return row;

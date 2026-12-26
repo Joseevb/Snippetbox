@@ -1,8 +1,8 @@
 {
+  "id": "8f2bd492-9dd1-4465-9a20-d756262e8e89",
+  "prevIds": ["c64094c0-54a6-43d8-a787-29eb5b74501b"],
   "version": "7",
   "dialect": "sqlite",
-  "id": "b7976584-74a9-42a1-a27f-1b6cbb6b525c",
-  "prevIds": ["c64094c0-54a6-43d8-a787-29eb5b74501b"],
   "ddl": [
     {
       "name": "collections",
@@ -10,10 +10,6 @@
     },
     {
       "name": "snippet_secrets",
-      "entityType": "tables"
-    },
-    {
-      "name": "share_revocations",
       "entityType": "tables"
     },
     {
@@ -121,36 +117,6 @@
     {
       "table": "snippet_secrets",
       "name": "payload",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "share_revocations",
-      "name": "resource",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "share_revocations",
-      "name": "userId",
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "share_revocations",
-      "name": "generation",
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -890,17 +856,6 @@
       "entityType": "fks"
     },
     {
-      "table": "share_revocations",
-      "name": "fk_share_revocations_userId_users_id_fk",
-      "columns": ["userId"],
-      "tableTo": "users",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "entityType": "fks"
-    },
-    {
       "table": "snippet_views",
       "name": "fk_snippet_views_snippetId_userId_snippets_id_userId_fk",
       "columns": ["snippetId", "userId"],
@@ -1002,13 +957,6 @@
       "table": "snippet_secrets",
       "name": "snippet_secrets_pk",
       "columns": ["snippetId"],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "share_revocations",
-      "name": "share_revocations_pk",
-      "columns": ["resource"],
       "nameExplicit": false,
       "entityType": "pks"
     },

@@ -57,8 +57,10 @@ export const getCollectionById = authenticatedGetServerFn
 
 export const createCollection = authenticatedPostServerFn
   .validator(collectionInsertSchema.extend({ snippetIds: z.array(z.uuid()).optional() }))
-  .handler(({ data: { snippetIds, ...collection }, context: { user } }) =>
-    unwrapResult(collectionsRepository.create({ ...collection, userId: user.id }, snippetIds)),
+  .handler(async ({ data: { snippetIds, ...collection }, context: { user } }) =>
+    unwrapResult(
+      await collectionsRepository.create({ ...collection, userId: user.id }, snippetIds),
+    ),
   );
 
 export const updateCollection = authenticatedPostServerFn

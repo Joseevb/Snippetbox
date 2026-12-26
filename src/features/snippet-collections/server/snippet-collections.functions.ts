@@ -51,8 +51,8 @@ export const getSnippetCollections = authenticatedGetServerFn
 
 export const addSnippetToCollection = authenticatedPostServerFn
   .validator(snippetCollectionInsertSchema)
-  .handler(({ data, context: { user } }) =>
-    unwrapResult(snippetCollectionsRepository.add({ ...data, userId: user.id })),
+  .handler(async ({ data, context: { user } }) =>
+    unwrapResult(await snippetCollectionsRepository.add({ ...data, userId: user.id })),
   );
 
 export const removeSnippetFromCollection = authenticatedPostServerFn
