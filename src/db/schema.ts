@@ -1,0 +1,128 @@
+import type { ReferenceConfig, SQLiteColumn } from 'drizzle-orm/sqlite-core';
+
+import { sql } from 'drizzle-orm';
+import {
+  foreignKey,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  unique,
+} from 'drizzle-orm/sqlite-core';
+
+import { users } from './auth-schema';
+
+const id = text()
+  .primaryKey()
+  .$defaultFn(() => crypto.randomUUID());
+
+const createdAt = integer('created_at', { mode: 'timestamp_ms' })
+  .notNull()
+  .default(sql`(unixepoch('subsec') * 1000)`);
+
+const updatedAt = integer('updated_at', { mode: 'timestamp_ms' })
+  .notNull()
+  .default(sql`(unixepoch('subsec') * 1000)`)
+  .$onUpdate(() => new Date());
+
+const foreignColumn = (column: SQLiteColumn, config?: ReferenceConfig['actions']) =>
+  text()
+    .references(() => column, config)
+    .notNull();
+
+export const snippets = sqliteTable(
+  'snippets',
+  {
+    id,
+
+    title: text().notNull(),
+    description: text(),
+
+    code: text().notNull(),
+    files: text({ mode: 'json' })
+      .$type<Array<{ path: string; content: string | null }>>()
+      .notNull()
+      .default([]),
+    language: text().notNull().default('plaintext'),
+    favorite: integer({ mode: 'boolean' }).notNull().default(false),
+
+    userId: foreignColumn(users.id, { onDelete: 'cascade' }),
+
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    unique().on(table.id, table.userId),
+
+    index('snippets_user_updated_idx').on(table.userId, table.updatedAt),
+  ],
+);
+
+export const collections = sqliteTable(
+  'collections',
+  {
+    id,
+
+    title: text().notNull(),
+
+    userId: foreignColumn(users.id, { onDelete: 'cascade' }),
+
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    unique().on(table.id, table.userId),
+    unique().on(table.userId, table.title),
+    index('collections_user_updated_idx').on(table.userId, table.updatedAt),
+  ],
+);
+
+export const snippetsToCollections = sqliteTable(
+  'snippets_to_collections',
+  {
+    snippetId: text().notNull(),
+    collectionId: text().notNull(),
+    userId: text().notNull(),
+
+    createdAt,
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.snippetId, table.collectionId],
+    }),
+
+    index('memberships_collection_idx').on(table.collectionId, table.userId),
+
+    foreignKey({
+      columns: [table.snippetId, table.userId],
+      foreignColumns: [snippets.id, snippets.userId],
+    }).onDelete('cascade'),
+
+    foreignKey({
+      columns: [table.collectionId, table.userId],
+      foreignColumns: [collections.id, collections.userId],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const snippetViews = sqliteTable(
+  'snippet_views',
+  {
+    snippetId: text().notNull(),
+    userId: text().notNull(),
+    viewedAt: integer('viewed_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch('subsec') * 1000)`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.snippetId] }),
+    index('views_user_viewed_idx').on(table.userId, table.viewedAt),
+    foreignKey({
+      columns: [table.snippetId, table.userId],
+      foreignColumns: [snippets.id, snippets.userId],
+    }).onDelete('cascade'),
+  ],
+);
+
+export * from './auth-schema';
