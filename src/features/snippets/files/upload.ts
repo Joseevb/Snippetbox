@@ -4,11 +4,18 @@ import type { Entry } from './tree';
 
 import { joinPath, maxBytes, maxEntries } from './tree';
 
-const ignored = /^(?:\.git|node_modules|\.next|dist|\.DS_Store|\.env(?:\..*)?|.*\.(?:pem|key))$/i;
+const ignored = /^(?:\.git|node_modules|\.next|dist|\.DS_Store)$/i;
+const sensitive =
+  /^(?:\.ssh|id_(?:rsa|dsa|ecdsa|ed25519|xmss)(?:_sk)?|\.env(?:\..*)?|.*\.(?:pem|key))$/i;
 
-export async function readFiles(files: Array<File>, folder: string) {
+export async function readFiles(files: Array<File>, folder: string, approve?: () => boolean) {
+  const sensitiveFile = (file: File) =>
+    (file.webkitRelativePath || file.name).split('/').some((part) => sensitive.test(part));
+  const allowed = files.some(sensitiveFile) && approve?.();
   const selected = files.filter(
-    (file) => !(file.webkitRelativePath || file.name).split('/').some((part) => ignored.test(part)),
+    (file) =>
+      (allowed || !sensitiveFile(file)) &&
+      !(file.webkitRelativePath || file.name).split('/').some((part) => ignored.test(part)),
   );
   if (!selected.length)
     return Result.err(

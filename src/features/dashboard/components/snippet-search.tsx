@@ -18,6 +18,8 @@ export function SnippetSearch({
       <InputGroupInput
         ref={ref}
         type="search"
+        autoComplete="off"
+        spellCheck={false}
         aria-label="Search snippets"
         className="text-sm placeholder:text-subtle"
         value={value}

@@ -15,7 +15,7 @@ import {
 import type { Action } from './path-input';
 
 export type EntryMenuMode =
-  | { snippetId: string }
+  | { snippetId: string; secret: boolean }
   | { act: (path: string, action: Action | 'remove') => void };
 type Props = { children: ReactElement; path: string; folder: boolean; mode: EntryMenuMode };
 export function EntryMenu({ children, path, folder, mode }: Readonly<Props>) {
@@ -31,10 +31,10 @@ export function EntryMenu({ children, path, folder, mode }: Readonly<Props>) {
               <Link
                 to="/snippets/$snippetId/edit"
                 params={{ snippetId: mode.snippetId }}
-                search={{ path }}
+                search={{ path: mode.secret ? undefined : path }}
               >
                 <Pencil />
-                {folder ? 'Edit folder' : 'Edit file'}
+                {mode.secret ? 'Edit snippet' : folder ? 'Edit folder' : 'Edit file'}
               </Link>
             </ContextMenuItem>
           </ContextMenuGroup>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Clock3, FolderClosed, FolderPlus, Inbox, Star } from 'lucide-react';
+import { Clock3, FolderClosed, FolderPlus, Inbox, Lock, Star } from 'lucide-react';
 
 import type { SidebarNode } from './sidebar';
 
@@ -10,7 +10,7 @@ interface SidebarProps {
   header: ReactNode;
   footer: ReactNode;
   collections: ReadonlyArray<{ id: string; title: string }>;
-  counts: { all: number; favorites: number; recent: number };
+  counts: { secrets: number; all: number; favorites: number; recent: number };
   selected: string;
   onCreateCollection: () => void;
   onSelect: (id: string) => void;
@@ -93,6 +93,7 @@ export function AppSidebar({
           section('Library', [
             entry('all', 'All snippets', <Inbox />, counts.all),
             entry('favorites', 'Favorites', <Star />, counts.favorites),
+            entry('secrets', 'Secrets', <Lock />, counts.secrets),
             entry('recent', 'Recently viewed', <Clock3 />, counts.recent),
           ]),
           { id: 'divider', type: 'separator', props: { className: 'mx-4 w-auto bg-divider' } },

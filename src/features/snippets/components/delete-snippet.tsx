@@ -18,17 +18,23 @@ import type { Snippet } from '../schemas/snippet.schema';
 import { deleteSnippet } from '../server/snippets.functions';
 
 export function DeleteSnippet({
-  snippet,
+  snippetId,
+  title,
   open,
   onOpenChange,
-}: Readonly<{ snippet: Snippet; open: boolean; onOpenChange: (open: boolean) => void }>) {
+}: Readonly<{
+  snippetId: Snippet['id'];
+  title: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}>) {
   const [{ user }, setLibrary] = useLibraryState();
   const mutation = useMutation(
     mutationOptions({
       mutationFn: async () => {
-        if (user) await deleteSnippet({ data: { id: snippet.id } });
+        if (user) await deleteSnippet({ data: { id: snippetId } });
       },
-      onSuccess: () => setLibrary((state) => removeSnippet(state, snippet.id)),
+      onSuccess: () => setLibrary((state) => removeSnippet(state, snippetId)),
     }),
   );
   return (
@@ -45,8 +51,7 @@ export function DeleteSnippet({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete snippet?</AlertDialogTitle>
           <AlertDialogDescription className="break-words text-subtle">
-            “{snippet.title}” will be deleted from your library and all collections. This cannot be
-            undone.
+            “{title}” will be deleted from your library and all collections. This cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {mutation.isError && <p role="alert">Could not delete the snippet. Please retry.</p>}

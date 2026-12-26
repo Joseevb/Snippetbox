@@ -1,6 +1,7 @@
 import type { Snippet } from '#/features/snippets/schemas/snippet.schema';
 
 const sections = new Map([
+  ['secrets', 'Secrets'],
   ['all', 'All snippets'],
   ['favorites', 'Favorites'],
   ['recent', 'Recently viewed'],
@@ -31,6 +32,7 @@ export function libraryView(
   search: string,
   collection?: { title: string; ids: ReadonlyArray<string> },
 ) {
+  const secrets = snippets.filter((s) => s.secret);
   const favorites = snippets.filter((s) => s.favorite);
   const byId = new Map(snippets.map((s) => [s.id, s]));
   const history = recent.flatMap((id) => byId.get(id) ?? []);
@@ -38,11 +40,17 @@ export function libraryView(
   if (collection) {
     const ids = new Set(collection.ids);
     source = snippets.filter((s) => ids.has(s.id));
-  } else if (selected === 'favorites') source = favorites;
+  } else if (selected === 'secrets') source = secrets;
+  else if (selected === 'favorites') source = favorites;
   else if (selected === 'recent') source = history;
   return {
     title: collection?.title ?? sections.get(selected) ?? 'All snippets',
     results: searchSnippets(source, search),
-    counts: { all: snippets.length, favorites: favorites.length, recent: history.length },
+    counts: {
+      secrets: secrets.length,
+      all: snippets.length,
+      favorites: favorites.length,
+      recent: history.length,
+    },
   };
 }

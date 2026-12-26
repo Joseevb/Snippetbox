@@ -17,9 +17,11 @@ import { readFiles } from './upload';
 
 export function FilesField({
   language,
+  secure,
   initialPath,
   onPending,
 }: Readonly<{
+  secure: boolean;
   initialPath: string | undefined;
   language: string;
   onPending: (pending: boolean) => void;
@@ -71,7 +73,16 @@ export function FilesField({
     start(null);
     onPending(true);
     setBusy(true);
-    const result = await readFiles(files, folder);
+    const result = await readFiles(
+      files,
+      folder,
+      secure
+        ? () =>
+            globalThis.confirm(
+              'Include environment and private key files in this encrypted snippet? Cancel to skip these files.',
+            )
+        : undefined,
+    );
     setBusy(false);
     onPending(false);
     if (result.isErr()) {

@@ -6,6 +6,7 @@ import { snippets } from '#/db/schema.ts';
 import { savedTreeSchema } from '../files/tree';
 
 const omitFields = {
+  secret: true,
   id: true,
   userId: true,
   createdAt: true,
@@ -34,7 +35,9 @@ export const snippetInsertSchema = createInsertSchema(snippets, {
   files: savedTreeSchema.default([]),
   code: z.string().max(100_000),
   language: (schema) => languageSchema(schema).default('plaintext'),
-}).omit(omitFields);
+})
+  .omit(omitFields)
+  .strict();
 
 export const snippetUpdateSchema = createUpdateSchema(snippets, {
   title: titleSchema,
@@ -44,6 +47,7 @@ export const snippetUpdateSchema = createUpdateSchema(snippets, {
   language: languageSchema,
 })
   .omit({ ...omitFields, files: true })
+  .strict()
   .refine((data) => Object.keys(data).length > 0, {
     error: 'At least one field must be provided',
   });
@@ -66,4 +70,9 @@ export const snippetFormSchema = snippetInsertSchema
   .required()
   .extend({ collectionIds: z.array(z.string()) })
   .superRefine(validateContent);
+export const secretContentSchema = snippetInsertSchema
+  .pick({ title: true, description: true, language: true, code: true, files: true })
+  .required()
+  .superRefine(validateContent);
+export type SecretContent = z.infer<typeof secretContentSchema>;
 export type SnippetValues = z.infer<typeof snippetFormSchema>;

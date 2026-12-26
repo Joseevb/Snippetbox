@@ -1,6 +1,7 @@
 import { AppSidebar } from '#/components/app-sidebar';
 import { SidebarInset, SidebarTrigger } from '#/components/ui/sidebar';
 import { CollectionForm } from '#/features/collections/components/collection-form';
+import { VaultControls, useVault } from '#/features/vault/vault-provider';
 
 import { DashboardDialog } from './components/dashboard-dialog';
 import { EmptyLibrary } from './components/empty-library';
@@ -14,7 +15,16 @@ import { useDashboard } from './hooks/use-dashboard';
 import { useLibraryState } from './library-provider';
 
 export function Dashboard() {
-  const [library] = useLibraryState();
+  const { session } = useVault();
+  return <LibraryDashboard key={session ? 'open' : 'locked'} />;
+}
+function LibraryDashboard() {
+  const [stored] = useLibraryState();
+  const { contents } = useVault();
+  const library = {
+    ...stored,
+    snippets: stored.snippets.map((s) => (s.secret ? { ...s, ...contents[s.id] } : s)),
+  };
   const { user, collections, now } = library;
   const {
     data,
@@ -49,9 +59,14 @@ export function Dashboard() {
         ref={content}
         className="min-w-0 overflow-y-auto rounded-2xl border border-[#39394f] bg-linear-to-br from-[#252335] via-library to-library px-3 pb-6 max-md:m-1.5 md:px-6 lg:px-8"
       >
-        <div className="pointer-events-none sticky top-0 z-10 flex items-center gap-2 py-4 *:pointer-events-auto md:py-6">
+        <div className="pointer-events-none sticky top-0 z-10 flex items-center gap-2 py-4 *:pointer-events-auto max-sm:flex-wrap md:py-6">
           <SidebarTrigger aria-label="Toggle navigation" className="md:hidden" />
           <SnippetSearch ref={input} value={view.search} onChange={filter} />
+          {user && (
+            <div className="mx-auto sm:mx-0">
+              <VaultControls />
+            </div>
+          )}
         </div>
         <SnippetList
           title={view.title}

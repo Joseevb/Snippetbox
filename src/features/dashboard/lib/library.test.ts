@@ -10,6 +10,7 @@ const snippets = ['useDebounce', 'dockerCleanup'].map((title, i) => ({
   id: title,
   title,
   userId: 'guest',
+  secret: false,
   files: [],
   language: 'TypeScript',
   code: i ? 'docker' : 'clearTimeout',

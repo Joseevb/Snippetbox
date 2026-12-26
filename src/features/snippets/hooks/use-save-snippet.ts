@@ -33,6 +33,7 @@ export function useSaveSnippet(snippet?: Snippet) {
           updatedAt,
           id: snippet?.id ?? crypto.randomUUID(),
           createdAt: snippet?.createdAt ?? updatedAt,
+          secret: false,
           userId: 'guest',
           favorite: snippet?.favorite ?? false,
         };

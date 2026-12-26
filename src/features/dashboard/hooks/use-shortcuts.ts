@@ -7,7 +7,7 @@ export function useShortcuts(disabled: boolean, onCreate: () => void) {
       if (
         !(event.metaKey || event.ctrlKey) ||
         disabled ||
-        document.querySelector('[role=alertdialog]')
+        document.querySelector('[role=alertdialog],[role=dialog]')
       )
         return;
       if (event.key === 'p') {

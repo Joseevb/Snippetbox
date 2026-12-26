@@ -6,7 +6,7 @@ Snippetbox is a personal library for code snippets and reusable folders. Save a 
 - **Organize** snippets into collections, mark favorites and revisit recently viewed snippets.
 - **Browse** a resizable file tree, switch syntax themes and copy the file you need.
 
-Start as a guest to save in this browser. Sign in to use a separate SQLite library and optionally import your browser library. Ordinary snippets are stored in plaintext. Keep credentials and private keys out of them.
+Start as a guest to save in this browser. Sign in to use a separate SQLite library and optionally import your browser library. Ordinary snippets are stored in plaintext. Signed-in users can create [encrypted secret snippets](docs/secret-snippets.md).
 
 ## Run locally
 
@@ -47,6 +47,7 @@ Open [localhost:3000](http://localhost:3000). The project script starts Vite+ un
 | ------------------------------------------- | ----------------------------------------------------------------------- |
 | [Libraries and accounts](docs/libraries.md) | Guest storage, imports, collections and account settings                |
 | [Snippet folders](docs/snippet-folders.md)  | Building a file tree, uploading folders, moving files and import limits |
+| [Secret snippets](docs/secret-snippets.md)  | Vault setup, recovery and security limits                               |
 | [Configuration](docs/configuration.md)      | SQLite, Better Auth, OAuth, email and running the production build      |
 | [Development](docs/development.md)          | Source layout, project commands, tests and PR coverage                  |
 | [Project cloning roadmap](docs/cloning.md)  | Proposed CLI workflow and open design questions                         |

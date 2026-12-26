@@ -1,5 +1,7 @@
 import type { ComponentProps } from 'react';
 
+import { useId } from 'react';
+
 import type {
   FieldProps,
   InputFieldConfig,
@@ -30,10 +32,11 @@ export function TextField({
   ...props
 }: TextFieldProps) {
   const { field, errors, invalid } = useFieldState<string>();
+  const inputId = useId();
   const inputTypeValue = inputType ?? (type === 'input' ? 'text' : (type ?? 'text'));
   return (
     <FieldShell
-      name={field.name}
+      name={inputId}
       label={label}
       description={description}
       className={className}
@@ -43,7 +46,7 @@ export function TextField({
       <Input
         {...props}
         className={joinClassNames(controlClassName)}
-        id={field.name}
+        id={inputId}
         name={field.name}
         type={inputTypeValue}
         value={field.state.value}
