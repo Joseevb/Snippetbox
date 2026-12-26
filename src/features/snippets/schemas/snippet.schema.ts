@@ -70,9 +70,9 @@ export const snippetFormSchema = snippetInsertSchema
   .required()
   .extend({ collectionIds: z.array(z.string()) })
   .superRefine(validateContent);
-export const secretContentSchema = snippetInsertSchema
+export const snippetContentSchema = snippetInsertSchema
   .pick({ title: true, description: true, language: true, code: true, files: true })
   .required()
   .superRefine(validateContent);
-export type SecretContent = z.infer<typeof secretContentSchema>;
+export type SecretContent = z.infer<typeof snippetContentSchema>;
 export type SnippetValues = z.infer<typeof snippetFormSchema>;

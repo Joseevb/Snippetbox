@@ -46,6 +46,7 @@ Open [localhost:3000](http://localhost:3000). The project script starts Vite+ un
 | Guide                                       | What it covers                                                          |
 | ------------------------------------------- | ----------------------------------------------------------------------- |
 | [Libraries and accounts](docs/libraries.md) | Guest storage, imports, collections and account settings                |
+| [Sharing links](docs/sharing.md)            | Permissions, expiration and revocation                                  |
 | [Snippet folders](docs/snippet-folders.md)  | Building a file tree, uploading folders, moving files and import limits |
 | [Secret snippets](docs/secret-snippets.md)  | Vault setup, recovery and security limits                               |
 | [Configuration](docs/configuration.md)      | SQLite, Better Auth, OAuth, email and running the production build      |

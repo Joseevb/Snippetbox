@@ -1,6 +1,10 @@
+import { useState } from 'react';
+
 import { AppSidebar } from '#/components/app-sidebar';
+import { Button } from '#/components/ui/button';
 import { SidebarInset, SidebarTrigger } from '#/components/ui/sidebar';
 import { CollectionForm } from '#/features/collections/components/collection-form';
+import { ShareDialog } from '#/features/sharing/components/share-dialog';
 import { VaultControls, useVault } from '#/features/vault/vault-provider';
 
 import { DashboardDialog } from './components/dashboard-dialog';
@@ -40,6 +44,8 @@ function LibraryDashboard() {
     openRecent,
     create,
   } = useDashboard(library);
+  const [sharing, setSharing] = useState('');
+  const collection = collections.find((c) => c.id === view.selected);
   const navigation = (
     <AppSidebar
       header={<LibraryHeader onHome={() => select('all')} onCreate={create} />}
@@ -77,6 +83,21 @@ function LibraryDashboard() {
           onToggle={toggle}
           onFavorite={data.favorite}
         >
+          {user && collection && (
+            <Button
+              variant="outline"
+              className="self-start"
+              onClick={() => setSharing(collection.id)}
+            >
+              Share collection
+            </Button>
+          )}
+          {sharing && (
+            <ShareDialog
+              target={{ kind: 'collection', id: sharing }}
+              close={() => setSharing('')}
+            />
+          )}
           {!panel && warning}
           {!view.results.length && (
             <EmptyLibrary search={view.search} selected={view.selected} onCreate={create} />

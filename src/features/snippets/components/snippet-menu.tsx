@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Link } from '@tanstack/react-router';
-import { Ellipsis, Pencil, Star, StarOff, Trash2 } from 'lucide-react';
+import { Ellipsis, Pencil, Share2, Star, StarOff, Trash2 } from 'lucide-react';
 
 import { Button } from '#/components/ui/button';
 import {
@@ -24,13 +24,20 @@ import { MembershipMenu } from '#/features/snippet-collections/components/member
 
 import type { Snippet } from '../schemas/snippet.schema';
 
-type Actions = { snippet: Snippet; busy: boolean; onFavorite: () => void; onDelete: () => void };
+type Actions = {
+  onShare: (() => void) | undefined;
+  snippet: Snippet;
+  busy: boolean;
+  onFavorite: () => void;
+  onDelete: () => void;
+};
 const menuClass = 'dark w-52 border-divider bg-library text-ink';
 
 function SnippetActions({
   snippet,
   busy,
   onFavorite,
+  onShare,
   onDelete,
   context,
 }: Readonly<Actions & { context: boolean }>) {
@@ -59,6 +66,12 @@ function SnippetActions({
             </>
           )}
         </Item>
+        {onShare && (
+          <Item onSelect={onShare}>
+            <Share2 />
+            Share link
+          </Item>
+        )}
         <MembershipMenu snippetId={snippet.id} context={context} />
       </Group>
       <Separator />
