@@ -21,3 +21,5 @@ drizzle/
 *.log
 *.db-*
 *.sqlite-*
+
+coverage/

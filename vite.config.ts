@@ -8,6 +8,14 @@ import { nitro } from 'nitro/vite';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 const config = defineConfig({
+  test: {
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}'],
+      exclude: ['**/*.{spec,test}.*', '**/*.d.ts', 'src/routeTree.gen.ts'],
+      reporter: ['lcovonly'],
+    },
+  },
   staged: {
     '*': 'vp check --fix',
   },
