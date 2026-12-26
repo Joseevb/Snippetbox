@@ -88,7 +88,9 @@ export const snippetsRepository = {
           const row = tx
             .update(snippets)
             .set(data)
-            .where(and(eq(snippets.id, id), eq(snippets.userId, userId)))
+            .where(
+              and(eq(snippets.id, id), eq(snippets.userId, userId), eq(snippets.secret, false)),
+            )
             .returning()
             .get();
           if (!row) return undefined;
@@ -114,7 +116,15 @@ export const snippetsRepository = {
             db
               .update(snippets)
               .set(data)
-              .where(and(eq(snippets.id, id), eq(snippets.userId, userId)))
+              .where(
+                and(
+                  eq(snippets.id, id),
+                  eq(snippets.userId, userId),
+                  Object.keys(data).every((key) => key === 'favorite')
+                    ? undefined
+                    : eq(snippets.secret, false),
+                ),
+              )
               .returning()
               .then((rows) => rows.at(0)),
           catch: (cause) =>

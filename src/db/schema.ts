@@ -2,6 +2,7 @@ import type { ReferenceConfig, SQLiteColumn } from 'drizzle-orm/sqlite-core';
 
 import { sql } from 'drizzle-orm';
 import {
+  check,
   foreignKey,
   index,
   integer,
@@ -45,6 +46,7 @@ export const snippets = sqliteTable(
       .notNull()
       .default([]),
     language: text().notNull().default('plaintext'),
+    secret: integer({ mode: 'boolean' }).notNull().default(false),
     favorite: integer({ mode: 'boolean' }).notNull().default(false),
 
     userId: foreignColumn(users.id, { onDelete: 'cascade' }),
@@ -55,7 +57,38 @@ export const snippets = sqliteTable(
   (table) => [
     unique().on(table.id, table.userId),
 
+    check(
+      'secret_metadata_only',
+      sql`${table.secret} = 0 OR (${table.secret} = 1 AND ${table.title} = 'Encrypted snippet' AND ${table.code} = '' AND ${table.files} = '[]' AND ${table.description} IS NULL AND ${table.language} = 'encrypted')`,
+    ),
     index('snippets_user_updated_idx').on(table.userId, table.updatedAt),
+  ],
+);
+
+export const vaults = sqliteTable('user_vaults', {
+  userId: text()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  envelope: text().notNull(),
+  revision: integer().notNull().default(1),
+  createdAt,
+  updatedAt,
+});
+export const secrets = sqliteTable(
+  'snippet_secrets',
+  {
+    snippetId: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => vaults.userId, { onDelete: 'cascade' }),
+    payload: text().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.snippetId, table.userId],
+      foreignColumns: [snippets.id, snippets.userId],
+    }).onDelete('cascade'),
+    index('snippet_secrets_user_idx').on(table.userId),
   ],
 );
 

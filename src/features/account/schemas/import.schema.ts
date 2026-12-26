@@ -6,7 +6,9 @@ import { snippetInsertSchema, validateContent } from '#/features/snippets/schema
 export const importSchema = z.object({
   snippets: z.array(
     snippetInsertSchema
+      .strip()
       .extend({
+        secret: z.literal(false).optional(),
         id: z.uuid(),
         favorite: z.boolean(),
         description: snippetInsertSchema.shape.description.unwrap(),

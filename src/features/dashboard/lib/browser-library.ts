@@ -9,6 +9,7 @@ export const browserContentSchema = z.object({
   snippets: z.array(
     snippetSelectSchema.extend({
       id: z.uuid(),
+      secret: z.literal(false).default(false),
       userId: z.literal('guest'),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date(),
@@ -29,7 +30,8 @@ export function readLibrary(raw: string | null): Library {
 }
 
 export function serializeLibrary(library: Library) {
-  if (library.user) throw new Error('Account data cannot be saved to the guest library.');
+  if (library.user || library.snippets.some((s) => s.secret))
+    throw new Error('Account data cannot be saved to the guest library.');
   const { snippets, collections, memberships, recent } = library;
   return JSON.stringify({ snippets, collections, memberships, recent });
 }

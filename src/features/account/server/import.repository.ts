@@ -1,9 +1,9 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { db } from '#/db/index';
 import { collections, snippets, snippetsToCollections } from '#/db/schema';
 
-type Item = Omit<typeof snippets.$inferSelect, 'userId' | 'createdAt' | 'updatedAt'>;
+type Item = Omit<typeof snippets.$inferSelect, 'secret' | 'userId' | 'createdAt' | 'updatedAt'>;
 type Content = {
   snippets: Array<Item>;
   collections: Array<Pick<typeof collections.$inferSelect, 'id' | 'title'>>;
@@ -34,7 +34,7 @@ export function copyLibrary(userId: string, data: Content) {
       tx
         .select()
         .from(snippets)
-        .where(eq(snippets.userId, userId))
+        .where(and(eq(snippets.userId, userId), eq(snippets.secret, false)))
         .all()
         .map((row) => [contentKey(row), row.id]),
     );
