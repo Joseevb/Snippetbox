@@ -159,3 +159,10 @@ export const snippetViews = sqliteTable(
 );
 
 export * from './auth-schema';
+
+// Links carry their permissions and expiry. Only revoking a group of links creates state.
+export const shareRevocations = sqliteTable('share_revocations', {
+  resource: text().primaryKey(),
+  userId: foreignColumn(users.id, { onDelete: 'cascade' }),
+  generation: text().notNull(),
+});

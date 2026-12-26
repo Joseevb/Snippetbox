@@ -1,6 +1,4 @@
 import { eq } from 'drizzle-orm';
-import { readFileSync, readdirSync, rmSync } from 'node:fs';
-import { join as pathJoin } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 
 import { copyLibrary } from '#/features/account/server/import.repository';
@@ -25,16 +23,11 @@ import {
 import { users } from './auth-schema';
 import { db } from './index';
 import { snippetViews, snippets, snippetsToCollections } from './schema';
+import { closeTestDatabase, migrateTestDatabase } from './testing';
 
 vi.mock('#/env', async () => {
-  const { mkdtempSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const { join } = await import('node:path');
-  const dir = mkdtempSync(join(tmpdir(), 'snippetbox-'));
-  return {
-    env: { TURSO_DATABASE_URL: 'file:' + join(dir, 'test.db'), TURSO_AUTH_TOKEN: 'test' },
-    dir,
-  };
+  const { createTestEnv } = await import('./testing');
+  return createTestEnv();
 });
 vi.mock('#/lib/auth.middlerware', () => ({ ensureAuthenticated: {} }));
 vi.mock('@tanstack/react-start', () => ({
@@ -61,20 +54,12 @@ const content = {
   favorite: false,
 };
 beforeAll(async () => {
-  for (const folder of readdirSync('drizzle').sort()) {
-    await db.$client.executeMultiple(
-      readFileSync(pathJoin('drizzle', folder, 'migration.sql'), 'utf8'),
-    );
-  }
+  await migrateTestDatabase(db);
   await db
     .insert(users)
     .values({ id: userId, name: userId, email: 'alice@example.com', createdAt: new Date() });
 });
-afterAll(async () => {
-  db.$client.close();
-  const { dir } = await vi.importMock<{ dir: string }>('#/env');
-  rmSync(dir, { recursive: true });
-});
+afterAll(() => closeTestDatabase(db));
 it('commits linked writes, rolls back invalid links and cascades deletions', async () => {
   const [snippet] = await createSnippet({ data: content });
   const [collection] = await createCollection({

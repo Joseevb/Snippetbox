@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LibraryRouteImport } from './routes/_library'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ShareRouteImport } from './routes/share'
 import { Route as LibraryIndexRouteImport } from './routes/_library.index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
 import { Route as AuthSignUpRouteImport } from './routes/auth/sign-up'
@@ -31,6 +32,11 @@ const AccountRoute = AccountRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareRoute = ShareRouteImport.update({
+  id: '/share',
+  path: '/share',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryIndexRoute = LibraryIndexRouteImport.update({
@@ -69,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/': typeof LibraryIndexRoute
   '/account': typeof AccountRoute
   '/auth': typeof AuthRouteWithChildren
+  '/share': typeof ShareRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/auth/': typeof AuthIndexRoute
   '/snippets/new': typeof LibrarySnippetsNewRoute
@@ -77,6 +84,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/account': typeof AccountRoute
+  '/share': typeof ShareRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/': typeof LibraryIndexRoute
   '/auth': typeof AuthIndexRoute
@@ -89,6 +97,7 @@ export interface FileRoutesById {
   '/_library': typeof LibraryRouteWithChildren
   '/account': typeof AccountRoute
   '/auth': typeof AuthRouteWithChildren
+  '/share': typeof ShareRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/_library/': typeof LibraryIndexRoute
   '/auth/': typeof AuthIndexRoute
@@ -102,6 +111,7 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/auth'
+    | '/share'
     | '/auth/sign-up'
     | '/auth/'
     | '/snippets/new'
@@ -110,6 +120,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/account'
+    | '/share'
     | '/auth/sign-up'
     | '/'
     | '/auth'
@@ -121,6 +132,7 @@ export interface FileRouteTypes {
     | '/_library'
     | '/account'
     | '/auth'
+    | '/share'
     | '/auth/sign-up'
     | '/_library/'
     | '/auth/'
@@ -133,6 +145,7 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRouteWithChildren
   AccountRoute: typeof AccountRoute
   AuthRoute: typeof AuthRouteWithChildren
+  ShareRoute: typeof ShareRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -157,6 +170,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share': {
+      id: '/share'
+      path: '/share'
+      fullPath: '/share'
+      preLoaderRoute: typeof ShareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_library/': {
@@ -235,6 +255,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRouteWithChildren,
   AccountRoute: AccountRoute,
   AuthRoute: AuthRouteWithChildren,
+  ShareRoute: ShareRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

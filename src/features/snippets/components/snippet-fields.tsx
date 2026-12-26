@@ -37,15 +37,13 @@ interface SnippetFieldOptions {
   onCreateCollection: () => void;
 }
 
-export function snippetFields({
+export function contentFields({
   onPending,
   path,
   secure,
   multiple,
-  collections,
   language,
-  onCreateCollection,
-}: Readonly<SnippetFieldOptions>) {
+}: Readonly<Omit<SnippetFieldOptions, 'collections' | 'onCreateCollection'>>) {
   return defineFormConfig<SnippetValues>()({
     details: {
       type: 'group',
@@ -76,6 +74,15 @@ export function snippetFields({
       type: 'custom-field',
       render: () => (multiple ? null : <CodeField language={language} />),
     },
+  });
+}
+export function snippetFields({
+  collections,
+  onCreateCollection,
+  ...options
+}: Readonly<SnippetFieldOptions>) {
+  return defineFormConfig<SnippetValues>()({
+    ...contentFields(options),
     organization: {
       type: 'group',
       className: 'sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end',

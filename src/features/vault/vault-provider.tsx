@@ -7,7 +7,7 @@ import type { SecretContent } from '#/features/snippets/schemas/snippet.schema';
 
 import { Button } from '#/components/ui/button';
 import { useLibraryState } from '#/features/dashboard/library-provider';
-import { secretContentSchema } from '#/features/snippets/schemas/snippet.schema';
+import { snippetContentSchema } from '#/features/snippets/schemas/snippet.schema';
 
 import type { Session } from './access';
 
@@ -33,7 +33,7 @@ export function useVault() {
 async function load(userId: string, id: string, key: CryptoKey) {
   const payload = await readSecret({ data: { userId, id } });
   const body = await decryptSecret(key, userId, id, payload);
-  return secretContentSchema.parse(JSON.parse(body));
+  return snippetContentSchema.parse(JSON.parse(body));
 }
 export function VaultProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [{ user, snippets }] = useLibraryState();

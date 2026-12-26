@@ -15,10 +15,12 @@ import {
 import type { Action } from './path-input';
 
 export type EntryMenuMode =
+  | null
   | { snippetId: string; secret: boolean }
   | { act: (path: string, action: Action | 'remove') => void };
 type Props = { children: ReactElement; path: string; folder: boolean; mode: EntryMenuMode };
 export function EntryMenu({ children, path, folder, mode }: Readonly<Props>) {
+  if (!mode) return children;
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild onContextMenu={(event) => event.stopPropagation()}>

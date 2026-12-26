@@ -7,12 +7,14 @@ import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import { Card, CardDescription, CardTitle } from '#/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '#/components/ui/collapsible';
+import { ShareDialog } from '#/features/sharing/components/share-dialog';
 import { DeleteSnippet } from '#/features/snippets/components/delete-snippet';
 import { SnippetMenu, SnippetOptions } from '#/features/snippets/components/snippet-menu';
 import { FilePreview } from '#/features/snippets/files/file-preview';
 import { useVault } from '#/features/vault/vault-provider';
 
 import { updatedLabel } from '../lib/updated-label';
+import { useLibraryState } from '../library-provider';
 import { CodePreview } from './code-preview';
 
 interface CardProps {
@@ -46,7 +48,15 @@ export function SnippetCard({
     );
   }
   const [deleting, setDeleting] = useState(false);
-  const actions = { snippet, busy, onFavorite, onDelete: () => setDeleting(true) };
+  const [{ user }] = useLibraryState();
+  const [sharing, setSharing] = useState(false);
+  const actions = {
+    onShare: user && !snippet.secret ? () => setSharing(true) : undefined,
+    snippet,
+    busy,
+    onFavorite,
+    onDelete: () => setDeleting(true),
+  };
   const count = snippet.files.filter((entry) => entry.content !== null).length;
   return (
     <>
@@ -109,6 +119,9 @@ export function SnippetCard({
           </Card>
         </Collapsible>
       </SnippetMenu>
+      {sharing && (
+        <ShareDialog target={{ kind: 'snippet', id: snippet.id }} close={() => setSharing(false)} />
+      )}
       <DeleteSnippet
         snippetId={snippet.id}
         title={snippet.title}
