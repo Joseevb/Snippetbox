@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "agent-email-inbox": {
+      "commit": "293d255481a8fb8133f8c7b5365f67088d419097",
+      "computedHash": "4d2edf2930df3e274d04923ac18261be5d2a36839ef67823b6fa6e1a30575e1d",
+      "skillPath": "skills/agent-email-inbox/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "email-best-practices": {
+      "commit": "293d255481a8fb8133f8c7b5365f67088d419097",
+      "computedHash": "9618340453f52b03987949227de251a953af1d47bf505975fce1f55032fb3451",
+      "skillPath": "skills/email-best-practices/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "react-email": {
+      "commit": "293d255481a8fb8133f8c7b5365f67088d419097",
+      "computedHash": "51cb2479b8c98641bfd1e69e2260f53f5fad251ed2d8e7a0c3138e8899b3d4b3",
+      "skillPath": "skills/react-email/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "resend": {
+      "commit": "293d255481a8fb8133f8c7b5365f67088d419097",
+      "computedHash": "fe2c9ab98df3f2b77b465e52123a00fbe3d1ffeea2fcb7f7d168a940fd15c71a",
+      "skillPath": "skills/resend/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    },
+    "resend-cli": {
+      "commit": "293d255481a8fb8133f8c7b5365f67088d419097",
+      "computedHash": "114e4761a25733f451f433972e624e395dc5db2b3b01b3b8af940ffc3ac8f59e",
+      "skillPath": "skills/resend-cli/SKILL.md",
+      "source": "resend/resend-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
