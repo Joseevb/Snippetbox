@@ -6,7 +6,7 @@ Snippetbox is a personal library for code snippets and reusable folders. Save a 
 - **Organize** snippets into collections, mark favorites and revisit recently viewed snippets.
 - **Browse** a resizable file tree, switch syntax themes and copy the file you need.
 
-Start as a guest to save in this browser. Sign in to use a separate SQLite library and optionally import your browser library. Ordinary snippets are stored in plaintext. Signed-in users can create [encrypted secret snippets](docs/secret-snippets.md).
+Start as a guest to save in this browser. Sign in to use a separate Turso Cloud library and optionally import your browser library. Ordinary snippets are stored in plaintext. Signed-in users can create [encrypted secret snippets](docs/secret-snippets.md).
 
 ## Run locally
 
@@ -18,22 +18,23 @@ cd Snippetbox
 vp install --frozen-lockfile
 ```
 
-Create `.env.local` in the project root. Generate a fresh value with `openssl rand -hex 32` and paste it after `BETTER_AUTH_SECRET=`.
+Create a development [Turso Cloud](https://docs.turso.tech/turso-cloud) libSQL database and generate a database token. Put the URL and token in `.env.local` in the project root. Generate a fresh value with `openssl rand -hex 32` and paste it after `BETTER_AUTH_SECRET=`.
 
 ```dotenv
-DATABASE_URL=./dev.db
+TURSO_DATABASE_URL=libsql://your-database.turso.io
+TURSO_AUTH_TOKEN=
 BETTER_AUTH_URL=http://localhost:3000
 BETTER_AUTH_SECRET=
 ```
 
-Initialize SQLite and start the app.
+Apply the migrations and start the app.
 
 ```sh
-vp run db:push
+vp run db:migrate
 vpr dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The project script starts Vite+ under Bun for `bun:sqlite`. If Vite picks another port, match `BETTER_AUTH_URL` to the printed address and restart.
+Open [localhost:3000](http://localhost:3000). If Vite picks another port, match `BETTER_AUTH_URL` to the printed address and restart.
 
 ## Try it
 

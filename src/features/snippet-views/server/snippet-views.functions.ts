@@ -38,8 +38,8 @@ export const getUserSnippetViews = authenticatedGetServerFn.handler(async ({ con
 
 export const recordSnippetView = authenticatedPostServerFn
   .validator(snippetViewInsertSchema)
-  .handler(({ data, context: { user } }) =>
-    unwrapResult(snippetViewsRepository.record({ ...data, userId: user.id })),
+  .handler(async ({ data, context: { user } }) =>
+    unwrapResult(await snippetViewsRepository.record({ ...data, userId: user.id })),
   );
 
 export const removeSnippetView = authenticatedPostServerFn

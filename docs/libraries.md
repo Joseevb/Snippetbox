@@ -4,7 +4,7 @@
 
 |             | Guest                                               | Signed in                                            |
 | ----------- | --------------------------------------------------- | ---------------------------------------------------- |
-| Storage     | Browser local storage under `snippetbox.library.v1` | Server SQLite database                               |
+| Storage     | Browser local storage under `snippetbox.library.v1` | Turso Cloud database                                 |
 | Access      | Same site, browser and profile                      | Same account on any device connected to this server  |
 | Persistence | Subject to browser quota and site-data clearing     | Depends on the server's database storage and backups |
 
