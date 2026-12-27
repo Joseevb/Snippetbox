@@ -30,4 +30,4 @@ The Drizzle schema stores the tree as JSON in `snippets.files`. Run `vp run db:m
 
 See [tree validation](../src/features/snippets/files/tree.ts) and [upload decoding](../src/features/snippets/files/upload.ts). Guest imports compare the complete tree in path order. Ownership, favorites, history and collection links remain attached to the snippet.
 
-See the [project cloning roadmap](cloning.md) for the proposed CLI workflow.
+See the [Rust CLI guide](cloning.md) to copy a saved tree into your project.

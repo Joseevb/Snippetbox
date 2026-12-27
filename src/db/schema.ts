@@ -166,3 +166,31 @@ export const shareRevocations = sqliteTable('share_revocations', {
   userId: foreignColumn(users.id, { onDelete: 'cascade' }),
   generation: text().notNull(),
 });
+
+export const cliTokens = sqliteTable(
+  'cli_tokens',
+  {
+    id,
+    userId: foreignColumn(users.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    digest: text().notNull().unique(),
+    scope: text({ enum: ['snippet', 'collection', 'library'] }).notNull(),
+    target: text(),
+    createdAt,
+    expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+    lastUsedAt: integer({ mode: 'timestamp_ms' }),
+  },
+  (table) => [index('cli_tokens_owner_idx').on(table.userId)],
+);
+
+export const cliCodes = sqliteTable(
+  'cli_codes',
+  {
+    digest: text().primaryKey(),
+    userId: foreignColumn(users.id, { onDelete: 'cascade' }),
+    redirectUri: text().notNull(),
+    challenge: text().notNull(),
+    expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('cli_code_expiry_idx').on(table.expiresAt)],
+);

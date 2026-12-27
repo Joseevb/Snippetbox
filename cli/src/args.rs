@@ -1,0 +1,69 @@
+use clap::{Parser, Subcommand};
+use uuid::Uuid;
+
+#[derive(Parser)]
+#[command(version, about = "Copy a Snippetbox tree into the current directory")]
+pub struct Args {
+    /// Instance origin. HTTP is allowed only on loopback.
+    #[arg(
+        long,
+        env = "SNIPPETBOX_URL",
+        global = true,
+        default_value = "https://snippetbox-production-bce7a0f3.up.railway.app"
+    )]
+    pub server: String,
+    /// Read a one-use credential from standard input.
+    #[arg(long, global = true, conflicts_with = "token")]
+    pub token_stdin: bool,
+    /// Prompt for a hidden one-use credential.
+    #[arg(long, global = true)]
+    pub token: bool,
+    #[arg(long, global = true)]
+    pub no_input: bool,
+    #[arg(long, global = true)]
+    pub json: bool,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    /// Manage the read-only CLI login.
+    Auth {
+        #[command(subcommand)]
+        command: Auth,
+    },
+    /// List one page of accessible snippets.
+    List {
+        #[arg(long)]
+        search: Option<String>,
+        #[arg(long)]
+        collection_id: Option<Uuid>,
+        #[arg(long)]
+        cursor: Option<Uuid>,
+    },
+    /// Show inventory without printing source.
+    Inspect { id: Uuid },
+    /// Preview or install the complete saved tree.
+    Clone {
+        id: Uuid,
+        /// Required for single snippets without a stored path.
+        #[arg(long)]
+        file: Option<String>,
+        #[arg(long)]
+        revision: Option<String>,
+        /// Confirm safe creations only.
+        #[arg(long)]
+        yes: bool,
+        #[arg(long)]
+        dry_run: bool,
+    },
+}
+#[derive(Subcommand)]
+pub enum Auth {
+    /// Open a browser or use --token to save a personal token.
+    Login,
+    Status,
+    /// Revoke and remove the saved login.
+    Logout,
+}

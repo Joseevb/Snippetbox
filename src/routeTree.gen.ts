@@ -12,12 +12,16 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LibraryRouteImport } from './routes/_library'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CliRouteImport } from './routes/cli'
 import { Route as ShareRouteImport } from './routes/share'
 import { Route as LibraryIndexRouteImport } from './routes/_library.index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
 import { Route as AuthSignUpRouteImport } from './routes/auth/sign-up'
 import { Route as LibrarySnippetsNewRouteImport } from './routes/_library.snippets.new'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
+import { Route as ApiV1RevokeRouteImport } from './routes/api/v1/revoke'
+import { Route as ApiV1TokenRouteImport } from './routes/api/v1/token'
 import { Route as LibrarySnippetsSnippetIdEditRouteImport } from './routes/_library.snippets.$snippetId.edit'
 
 const LibraryRoute = LibraryRouteImport.update({
@@ -32,6 +36,11 @@ const AccountRoute = AccountRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CliRoute = CliRouteImport.update({
+  id: '/cli',
+  path: '/cli',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShareRoute = ShareRouteImport.update({
@@ -64,6 +73,21 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1RevokeRoute = ApiV1RevokeRouteImport.update({
+  id: '/api/v1/revoke',
+  path: '/api/v1/revoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1TokenRoute = ApiV1TokenRouteImport.update({
+  id: '/api/v1/token',
+  path: '/api/v1/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LibrarySnippetsSnippetIdEditRoute =
   LibrarySnippetsSnippetIdEditRouteImport.update({
     id: '/snippets/$snippetId/edit',
@@ -75,21 +99,29 @@ export interface FileRoutesByFullPath {
   '/': typeof LibraryIndexRoute
   '/account': typeof AccountRoute
   '/auth': typeof AuthRouteWithChildren
+  '/cli': typeof CliRoute
   '/share': typeof ShareRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/auth/': typeof AuthIndexRoute
   '/snippets/new': typeof LibrarySnippetsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v1/revoke': typeof ApiV1RevokeRoute
+  '/api/v1/token': typeof ApiV1TokenRoute
   '/snippets/$snippetId/edit': typeof LibrarySnippetsSnippetIdEditRoute
 }
 export interface FileRoutesByTo {
   '/account': typeof AccountRoute
+  '/cli': typeof CliRoute
   '/share': typeof ShareRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/': typeof LibraryIndexRoute
   '/auth': typeof AuthIndexRoute
   '/snippets/new': typeof LibrarySnippetsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v1/revoke': typeof ApiV1RevokeRoute
+  '/api/v1/token': typeof ApiV1TokenRoute
   '/snippets/$snippetId/edit': typeof LibrarySnippetsSnippetIdEditRoute
 }
 export interface FileRoutesById {
@@ -97,12 +129,16 @@ export interface FileRoutesById {
   '/_library': typeof LibraryRouteWithChildren
   '/account': typeof AccountRoute
   '/auth': typeof AuthRouteWithChildren
+  '/cli': typeof CliRoute
   '/share': typeof ShareRoute
   '/auth/sign-up': typeof AuthSignUpRoute
   '/_library/': typeof LibraryIndexRoute
   '/auth/': typeof AuthIndexRoute
   '/_library/snippets/new': typeof LibrarySnippetsNewRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v1/revoke': typeof ApiV1RevokeRoute
+  '/api/v1/token': typeof ApiV1TokenRoute
   '/_library/snippets/$snippetId/edit': typeof LibrarySnippetsSnippetIdEditRoute
 }
 export interface FileRouteTypes {
@@ -111,33 +147,45 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/auth'
+    | '/cli'
     | '/share'
     | '/auth/sign-up'
     | '/auth/'
     | '/snippets/new'
     | '/api/auth/$'
+    | '/api/v1/$'
+    | '/api/v1/revoke'
+    | '/api/v1/token'
     | '/snippets/$snippetId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/account'
+    | '/cli'
     | '/share'
     | '/auth/sign-up'
     | '/'
     | '/auth'
     | '/snippets/new'
     | '/api/auth/$'
+    | '/api/v1/$'
+    | '/api/v1/revoke'
+    | '/api/v1/token'
     | '/snippets/$snippetId/edit'
   id:
     | '__root__'
     | '/_library'
     | '/account'
     | '/auth'
+    | '/cli'
     | '/share'
     | '/auth/sign-up'
     | '/_library/'
     | '/auth/'
     | '/_library/snippets/new'
     | '/api/auth/$'
+    | '/api/v1/$'
+    | '/api/v1/revoke'
+    | '/api/v1/token'
     | '/_library/snippets/$snippetId/edit'
   fileRoutesById: FileRoutesById
 }
@@ -145,8 +193,12 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRouteWithChildren
   AccountRoute: typeof AccountRoute
   AuthRoute: typeof AuthRouteWithChildren
+  CliRoute: typeof CliRoute
   ShareRoute: typeof ShareRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
+  ApiV1RevokeRoute: typeof ApiV1RevokeRoute
+  ApiV1TokenRoute: typeof ApiV1TokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -170,6 +222,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cli': {
+      id: '/cli'
+      path: '/cli'
+      fullPath: '/cli'
+      preLoaderRoute: typeof CliRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/share': {
@@ -214,6 +273,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/revoke': {
+      id: '/api/v1/revoke'
+      path: '/api/v1/revoke'
+      fullPath: '/api/v1/revoke'
+      preLoaderRoute: typeof ApiV1RevokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/token': {
+      id: '/api/v1/token'
+      path: '/api/v1/token'
+      fullPath: '/api/v1/token'
+      preLoaderRoute: typeof ApiV1TokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_library/snippets/$snippetId/edit': {
       id: '/_library/snippets/$snippetId/edit'
       path: '/snippets/$snippetId/edit'
@@ -255,8 +335,12 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRouteWithChildren,
   AccountRoute: AccountRoute,
   AuthRoute: AuthRouteWithChildren,
+  CliRoute: CliRoute,
   ShareRoute: ShareRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
+  ApiV1RevokeRoute: ApiV1RevokeRoute,
+  ApiV1TokenRoute: ApiV1TokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
