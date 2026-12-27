@@ -175,3 +175,28 @@ pub fn install(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+    use tempfile::tempdir;
+    #[test]
+    fn refuses_replaced_parent_and_concurrent_edits() {
+        let dir = tempdir().unwrap();
+        let root = File::open(dir.path()).unwrap();
+        let folder = dir.path().join("folder");
+        std::fs::create_dir(&folder).unwrap();
+        let file = folder.join("file");
+        std::fs::write(&file, b"old").unwrap();
+        let before = inspect(&root, "folder/file").unwrap();
+        std::fs::write(&file, b"other").unwrap();
+        assert!(install(&root, "folder/file", Some("new"), &before, None).is_err());
+        assert_eq!(std::fs::read(&file).unwrap(), b"other");
+        let moved = dir.path().join("moved");
+        std::fs::rename(&folder, &moved).unwrap();
+        symlink(&moved, &folder).unwrap();
+        assert!(install(&root, "folder/new", Some("bad"), &State::Absent, None).is_err());
+        assert!(!moved.join("new").exists());
+    }
+}

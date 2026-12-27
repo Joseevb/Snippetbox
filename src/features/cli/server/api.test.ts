@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 
@@ -12,11 +13,12 @@ import {
 } from '#/db/schema';
 import { closeTestDatabase, migrateTestDatabase } from '#/db/testing';
 
-import { tokenForm } from '../schema';
+import { consent, tokenForm } from '../schema';
 import { cliRequest } from './api';
 import { perMinute } from './limit';
+import { exchange } from './oauth';
 import { issue, revoke, settings } from './tokens';
-import { cliSettings, createToken, revokeToken } from './tokens.functions';
+import { approveCli, cliSettings, createToken, revokeToken } from './tokens.functions';
 
 vi.mock('#/env', async () => (await import('#/db/testing')).createTestEnv());
 vi.mock('#/lib/auth.middlerware', () => ({ ensureAuthenticated: {} }));
@@ -142,4 +144,49 @@ it('limits each grant independently', () => {
   expect(allow('one')).toBe(true);
   expect(allow('one')).toBe(false);
   expect(allow('two')).toBe(true);
+});
+
+it('binds a single-use code to the approving account, verifier and loopback port', async () => {
+  const verifier = 'k'.repeat(43);
+  const args = consent.parse({
+    client_id: 'snippetbox-cli',
+    response_type: 'code',
+    redirect_uri: 'http://127.0.0.1:4567/callback',
+    state: 'x'.repeat(24),
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+  });
+  for (const uri of [
+    'https://example.com/callback',
+    'http://127.0.0.1:80/callback',
+    'http://127.0.0.1:99999/callback',
+    'http://127.0.0.1:4567/callback/other',
+  ])
+    expect(consent.safeParse({ ...args, redirect_uri: uri }).success).toBe(false);
+  await expect(approveCli({ data: { ...args, userId: 'b' } })).rejects.toThrow();
+  const code = await approveCli({ data: { ...args, userId: 'a' } });
+  const send = (changes: Record<string, string>) => {
+    const body = new URLSearchParams({
+      client_id: args.client_id,
+      redirect_uri: args.redirect_uri,
+      code,
+      code_verifier: verifier,
+      grant_type: 'authorization_code',
+      ...changes,
+    });
+    return exchange(
+      new Request('https://example.test/api/v1/token', {
+        method: 'POST',
+        body,
+        headers: { 'content-length': String(body.toString().length) },
+      }),
+    );
+  };
+  expect((await send({ code_verifier: 'a'.repeat(43) })).status).toBe(400);
+  expect((await send({ redirect_uri: 'http://127.0.0.1:4568/callback' })).status).toBe(400);
+  expect((await send({ client_id: 'other' })).status).toBe(400);
+  const success = await send({});
+  expect(success.status).toBe(200);
+  expect((await request('me', (await success.json()).access_token)).status).toBe(200);
+  expect((await send({})).status).toBe(400);
 });

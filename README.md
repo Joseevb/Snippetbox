@@ -52,4 +52,4 @@ Open [localhost:3000](http://localhost:3000). If Vite picks another port, match 
 | [Secret snippets](docs/secret-snippets.md)  | Vault setup, recovery and security limits                               |
 | [Configuration](docs/configuration.md)      | SQLite, Better Auth, OAuth, email and running the production build      |
 | [Development](docs/development.md)          | Source layout, project commands, tests and PR coverage                  |
-| [Project cloning roadmap](docs/cloning.md)  | Proposed CLI workflow and open design questions                         |
+| [Rust CLI](docs/cloning.md)                 | Installation, login, safe previews and conflict resolution              |
