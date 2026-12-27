@@ -8,6 +8,7 @@ import { Badge } from '#/components/ui/badge';
 import { Button } from '#/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card';
 import { BrowserImport } from '#/features/account/components/browser-import';
+import { CliAccess } from '#/features/account/components/cli-access';
 import { EmailForm } from '#/features/account/components/email-form';
 import { PasswordForm } from '#/features/account/components/password-form';
 import { ProfileForm } from '#/features/account/components/profile-form';
@@ -104,6 +105,9 @@ function AccountPage() {
                 <ProfileForm name={session.user.name} image={session.user.image} />
               </Section>
               <BrowserImport userId={session.user.id} />
+              <Section title="CLI access">
+                <CliAccess />
+              </Section>
               <Section title="Email">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="break-all">{session.user.email}</span>

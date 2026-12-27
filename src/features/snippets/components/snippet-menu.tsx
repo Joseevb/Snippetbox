@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { Link } from '@tanstack/react-router';
-import { Ellipsis, Pencil, Share2, Star, StarOff, Trash2 } from 'lucide-react';
+import { Result } from 'better-result';
+import { Ellipsis, Pencil, Share2, Star, StarOff, Terminal, Trash2 } from 'lucide-react';
+import * as z from 'zod';
 
 import { Button } from '#/components/ui/button';
 import {
@@ -70,6 +72,18 @@ function SnippetActions({
           <Item onSelect={onShare}>
             <Share2 />
             Share link
+          </Item>
+        )}
+        {onShare && z.uuid().safeParse(snippet.id).success && (
+          <Item
+            onSelect={async () => {
+              const command = 'snippetbox clone ' + snippet.id;
+              const copied = await Result.tryPromise(() => navigator.clipboard.writeText(command));
+              if (copied.isErr()) window.prompt('Copy CLI command', command);
+            }}
+          >
+            <Terminal />
+            Copy CLI command
           </Item>
         )}
         <MembershipMenu snippetId={snippet.id} context={context} />
