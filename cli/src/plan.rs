@@ -50,7 +50,7 @@ impl Plan {
         let mut bytes = 0;
         for (path, content) in tree {
             let prior =
-                disk::inspect(root, &path).map_err(|e| blocked(format!("{path:?}: {}", e.1)))?;
+                disk::inspect(root, &path).map_err(|e| blocked(format!("{path:?}: {}", e)))?;
             let action = match (&prior, &content) {
                 (State::Absent, None) => Action::Directory,
                 (State::Absent, Some(_)) => Action::Create,
@@ -157,7 +157,7 @@ impl Plan {
             if let Err(e) = step.apply(root) {
                 return Err(blocked(format!(
                     "Stopped at {path:?}: {}. Already applied: {completed:?}",
-                    e.1
+                    e
                 )));
             }
             completed.push(path);

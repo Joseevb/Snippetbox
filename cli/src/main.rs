@@ -17,22 +17,8 @@ use std::{
     process::ExitCode,
 };
 
-#[derive(Debug)]
-struct Error(u8, String);
-type Result<T> = std::result::Result<T, Error>;
-fn blocked(reason: impl Into<String>) -> Error {
-    Error(5, reason.into())
-}
-impl From<io::Error> for Error {
-    fn from(e: io::Error) -> Self {
-        Self(1, e.to_string())
-    }
-}
-impl From<rustix::io::Errno> for Error {
-    fn from(e: rustix::io::Errno) -> Self {
-        blocked(e.to_string())
-    }
-}
+mod error;
+use error::{Error, Result, blocked};
 
 fn run(args: Args) -> Result<()> {
     let interactive =
@@ -74,7 +60,9 @@ fn main() -> ExitCode {
     let machine = args.json;
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(Error(code, message)) => {
+        Err(error) => {
+            let code = error.exit_code();
+            let message = error.to_string();
             if machine {
                 eprintln!("{}", json!({"error":message,"code":code}));
             } else {

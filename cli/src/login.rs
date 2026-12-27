@@ -15,14 +15,15 @@ fn key(origin: &Url) -> Result<keyring::Entry> {
     keyring::Entry::new("snippetbox", origin.as_str()).map_err(|_| storage_error())
 }
 fn storage_error() -> Error {
-    Error(
-        3,
+    Error::Auth(
         "Secure storage unavailable. Use --token-stdin or SNIPPETBOX_TOKEN for one command.".into(),
     )
 }
 pub fn stored(origin: &Url) -> Result<String> {
     key(origin)?.get_password().map_err(|err| match err {
-        keyring::Error::NoEntry => Error(3, "Run snippetbox auth login or provide a token.".into()),
+        keyring::Error::NoEntry => {
+            Error::Auth("Run snippetbox auth login or provide a token.".into())
+        }
         _ => storage_error(),
     })
 }
@@ -79,14 +80,14 @@ fn wait(listener: TcpListener, state: &str, deadline: Instant) -> Result<Authori
             continue;
         };
         let _=stream.write_all(b"HTTP/1.1 200 OK\r\nCache-Control: no-store\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nReturn to your terminal to check the result.");
-        return answer.map_err(|()| Error(3, "Approval denied".into()));
+        return answer.map_err(|()| Error::Auth("Approval denied".into()));
     }
-    Err(Error(3, "Login timed out".into()))
+    Err(Error::Auth("Login timed out".into()))
 }
 fn browser(origin: &Url, http: &blocking::Client) -> Result<String> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let redirect = format!("http://{}/callback", listener.local_addr()?);
-    let invalid = |_| Error(2, "Invalid authorization URL".into());
+    let invalid = |_| Error::Usage("Invalid authorization URL".into());
     let oauth = BasicClient::new(ClientId::new("snippetbox-cli".into()))
         .set_auth_uri(AuthUrl::new(format!("{origin}cli")).map_err(invalid)?)
         .set_token_uri(TokenUrl::new(format!("{origin}api/v1/token")).map_err(invalid)?)
@@ -118,7 +119,7 @@ fn browser(origin: &Url, http: &blocking::Client) -> Result<String> {
         .exchange_code(code)
         .set_pkce_verifier(verifier)
         .request(http)
-        .map_err(|_| Error(3, "Authorization failed or expired".into()))?;
+        .map_err(|_| Error::Auth("Authorization failed or expired".into()))?;
     Ok(response.access_token().secret().to_owned())
 }
 pub fn login(args: &Args, interactive: bool) -> Result<()> {
@@ -128,8 +129,7 @@ pub fn login(args: &Args, interactive: bool) -> Result<()> {
         crate::api::input(args, interactive)?
     } else {
         if !interactive {
-            return Err(Error(
-                2,
+            return Err(Error::Usage(
                 "Browser login requires an interactive terminal".into(),
             ));
         }
@@ -165,7 +165,7 @@ pub fn logout(args: &Args, interactive: bool) -> Result<()> {
         || args.token_stdin
         || std::env::var_os("SNIPPETBOX_TOKEN").is_some()
     {
-        return Err(Error(3,"Unset SNIPPETBOX_TOKEN and run interactively to remove a saved login. Revoke external tokens in Account.".into()));
+        return Err(Error::Auth("Unset SNIPPETBOX_TOKEN and run interactively to remove a saved login. Revoke external tokens in Account.".into()));
     }
     let origin = crate::api::origin(&args.server)?;
     let client = Client::new(args, interactive)?;

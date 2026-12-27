@@ -1,8 +1,8 @@
 use crate::{Error, Result, args::Args, manifest::Manifest};
 use reqwest::{Url, blocking, header::HeaderValue, redirect};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
-    io::{self, Read},
+    io::{self, IsTerminal, Read},
     time::Duration,
 };
 use uuid::Uuid;
@@ -14,21 +14,49 @@ pub struct Client {
     auth: HeaderValue,
 }
 
-#[derive(Deserialize, serde::Serialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Page {
     items: Vec<Item>,
-    next_cursor: Option<String>,
+    next_cursor: Option<Uuid>,
 }
-#[derive(Deserialize, serde::Serialize)]
+#[derive(Deserialize, Serialize)]
 struct Item {
-    id: String,
+    id: Uuid,
     title: String,
     language: String,
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Identity {
+    user_id: String,
+    name: String,
+    scope: String,
+    target: Option<Uuid>,
+    expires_at: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Inventory {
+    schema_version: u32,
+    id: Uuid,
+    revision: String,
+    title: String,
+    kind: String,
+    bytes: u64,
+    entries: Vec<PathSize>,
+}
+
+#[derive(Deserialize, Serialize)]
+struct PathSize {
+    path: String,
+    bytes: Option<u64>,
+}
+
 pub fn origin(raw: &str) -> Result<Url> {
-    let invalid = || Error(2, "Expected an HTTPS origin or HTTP loopback origin".into());
+    let invalid = || Error::Usage("Expected an HTTPS origin or HTTP loopback origin".into());
     let url = Url::parse(raw).map_err(|_| invalid())?;
     let local = matches!(url.host_str(), Some("127.0.0.1" | "[::1]" | "localhost"));
     if !(url.scheme() == "https" || url.scheme() == "http" && local)
@@ -44,9 +72,14 @@ pub fn origin(raw: &str) -> Result<Url> {
 }
 pub fn input(args: &Args, interactive: bool) -> Result<String> {
     let missing = || {
-        Error(3,"Supply SNIPPETBOX_TOKEN, --token or --token-stdin. Create a token under Account → CLI access.".into())
+        Error::Auth("Supply SNIPPETBOX_TOKEN, --token or --token-stdin. Create a token under Account → CLI access.".into())
     };
     let raw = if args.token_stdin {
+        if io::stdin().is_terminal() {
+            return Err(Error::Usage(
+                "Pipe a token into --token-stdin or use --token for a hidden prompt".into(),
+            ));
+        }
         let mut value = String::new();
         io::stdin().take(128).read_to_string(&mut value)?;
         value
@@ -61,7 +94,7 @@ pub fn input(args: &Args, interactive: bool) -> Result<String> {
     Ok(raw)
 }
 fn credential(raw: &str) -> Result<HeaderValue> {
-    let missing = || Error(3, "Invalid token format".into());
+    let missing = || Error::Auth("Invalid token format".into());
     let token = raw.trim();
     if !token.starts_with("sbx_")
         || token.len() != 47
@@ -81,7 +114,7 @@ pub fn transport() -> Result<blocking::Client> {
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(30))
         .build()
-        .map_err(|_| Error(6, "Could not initialize HTTPS".into()))?;
+        .map_err(|_| Error::Transport("Could not initialize HTTPS".into()))?;
     Ok(http)
 }
 impl Client {
@@ -107,10 +140,7 @@ impl Client {
             .filter(|r| r.status() == 204)
             .map(|_| ())
             .ok_or_else(|| {
-                Error(
-                    6,
-                    "Could not confirm revocation. Check Account → CLI access.".into(),
-                )
+                Error::Transport("Could not confirm revocation. Check Account → CLI access.".into())
             })
     }
     pub fn with_token(origin: Url, http: blocking::Client, token: &str) -> Result<Self> {
@@ -134,36 +164,42 @@ impl Client {
             .get(url)
             .header("Authorization", self.auth.clone())
             .send()
-            .map_err(|_| Error(6, "Could not reach Snippetbox".into()))?;
+            .map_err(|_| Error::Transport("Could not reach Snippetbox".into()))?;
         match response.status().as_u16() {
             200 => {}
-            401 | 403 => return Err(Error(3, "Invalid, expired or insufficient token".into())),
-            404 | 409 => return Err(Error(4, "Snippet or revision unavailable".into())),
-            400 => return Err(Error(2, "Invalid request".into())),
-            code => return Err(Error(6, format!("Unexpected HTTP status {code}"))),
+            401 | 403 => return Err(Error::Auth("Invalid, expired or insufficient token".into())),
+            404 | 409 => return Err(Error::Unavailable("Snippet or revision unavailable".into())),
+            400 => return Err(Error::Usage("Invalid request".into())),
+            code => return Err(Error::Transport(format!("Unexpected HTTP status {code}"))),
         }
         let mut bytes = Vec::new();
         response
             .take(MAX_RESPONSE + 1)
             .read_to_end(&mut bytes)
-            .map_err(|_| Error(6, "Incomplete response".into()))?;
+            .map_err(|_| Error::Transport("Incomplete response".into()))?;
         if bytes.len() as u64 > MAX_RESPONSE {
-            return Err(Error(6, "Response exceeds limit".into()));
+            return Err(Error::Transport("Response exceeds limit".into()));
         }
-        serde_json::from_slice(&bytes).map_err(|_| Error(6, "Invalid API response".into()))
+        serde_json::from_slice(&bytes).map_err(|_| Error::Transport("Invalid API response".into()))
     }
     pub fn status(&self, json: bool) -> Result<()> {
-        let mut me = self.get::<serde_json::Value>("me", &[])?;
-        if !me.is_object() {
-            return Err(Error(6, "Invalid account response".into()));
+        let identity: Identity = self.get("me", &[])?;
+        let mut me = serde_json::json!(identity);
+        if identity.user_id.is_empty() {
+            return Err(Error::Transport("Invalid account response".into()));
         }
         me["origin"] = self.origin.as_str().into();
         print_metadata(&me, json);
         Ok(())
     }
     pub fn inspect(&self, id: Uuid, json: bool) -> Result<()> {
-        let info = self.get::<serde_json::Value>(&format!("snippets/{id}"), &[])?;
-        print_metadata(&info, json);
+        let info = self.get::<Inventory>(&format!("snippets/{id}"), &[])?;
+        if info.id != id || info.schema_version != 1 {
+            return Err(Error::Unavailable(
+                "Unexpected inventory version or identity".into(),
+            ));
+        }
+        print_metadata(&serde_json::json!(info), json);
         Ok(())
     }
     pub fn list(
@@ -185,10 +221,10 @@ impl Client {
             println!("{}", serde_json::json!(page))
         } else {
             for item in page.items {
-                println!("{:?}  {:?}  {:?}", item.id, item.title, item.language)
+                println!("{}  {:?}  {:?}", item.id, item.title, item.language)
             }
             if let Some(cursor) = page.next_cursor {
-                eprintln!("Next page: --cursor {cursor:?}")
+                eprintln!("Next page: --cursor {cursor}")
             }
         }
         Ok(())
@@ -205,5 +241,53 @@ fn print_metadata(value: &serde_json::Value, json: bool) {
         println!("{value}")
     } else {
         println!("{value:#}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_insecure_or_ambiguous_origins() {
+        for url in [
+            "http://example.org",
+            "https://user@example.com",
+            "https://example.com/api",
+            "https://a.com?token=bad",
+            "https://a.com#test",
+            "file:///tmp",
+        ] {
+            assert!(origin(url).is_err());
+        }
+        for url in [
+            "http://127.0.0.1:3100",
+            "https://example.org",
+            "http://[::1]:8080",
+        ] {
+            assert!(origin(url).is_ok());
+        }
+    }
+    #[test]
+    fn never_follows_a_redirect() {
+        use std::io::Write;
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = origin(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let thread = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buffer = [0; 4096];
+            let n = stream.read(&mut buffer).unwrap();
+            assert!(n > 0);
+            stream.write_all(b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: 0\r\n\r\n").unwrap();
+        });
+        let client = Client::with_token(
+            url,
+            transport().unwrap(),
+            &format!("sbx_{}", "x".repeat(43)),
+        )
+        .unwrap();
+        let error = client.status(true).unwrap_err();
+        assert_eq!(error.to_string(), "Unexpected HTTP status 302");
+        thread.join().unwrap();
     }
 }

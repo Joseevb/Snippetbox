@@ -30,7 +30,7 @@ pub fn fold(path: &str) -> String {
     path.nfkc().flat_map(char::to_lowercase).collect()
 }
 pub fn check(path: &str) -> Result<()> {
-    if path.len() > 4095 || path.split('/').count() > 32 {
+    if path.encode_utf16().count() > 1024 || path.len() > 4095 || path.split('/').count() > 32 {
         return Err(blocked("Path too long or deep"));
     }
     for part in path.split('/') {
@@ -90,15 +90,16 @@ impl Manifest {
             || self.revision.is_empty()
             || revision.is_some_and(|v| v != self.revision)
         {
-            return Err(Error(
-                4,
+            return Err(Error::Unavailable(
                 "Unexpected manifest version, identity or revision".into(),
             ));
         }
         let entries = match self.payload {
             Payload::Tree { entries } => {
                 if file.is_some() {
-                    return Err(Error(2, "--file applies only to single snippets".into()));
+                    return Err(Error::Usage(
+                        "--file applies only to single snippets".into(),
+                    ));
                 }
                 entries
             }
@@ -109,7 +110,7 @@ impl Manifest {
                 let path = match file {
                     Some(p) => p,
                     None if interactive => prompt("Relative filename: ")?,
-                    None => return Err(Error(2, "Single snippet requires --file".into())),
+                    None => return Err(Error::Usage("Single snippet requires --file".into())),
                 };
                 vec![Entry {
                     path,
@@ -154,6 +155,9 @@ impl Manifest {
                 }
                 p = parent;
             }
+        }
+        if tree.len() > 500 {
+            return Err(blocked("Too many entries including implied directories"));
         }
         Ok(tree)
     }
