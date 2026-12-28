@@ -23,9 +23,15 @@ snippetbox auth status
 snippetbox list --search Form
 ```
 
-Approve in the browser on the same machine within three minutes. If signed out, sign in in a new tab and return to the approval page. Check the email before approving. Browser access lasts one hour and covers ordinary snippets. Run login again when it expires. One login is stored per origin in Secret Service. Use `snippetbox auth logout` to revoke and remove it.
+Approve in the browser on the same machine within three minutes. If signed out, sign in in a new tab and return to the approval page. Check the email before approving. Browser login covers ordinary snippets. Use `snippetbox auth login --device-name "Work laptop"` to label the session. By default the CLI sends no hostname.
 
-For SSH or CI, choose **Account → CLI access → Manage CLI tokens** after a recent sign-in. Choose a name, lifetime and a single snippet, collection or library. Save the displayed token in a secret manager. Single-snippet tokens require the snippet ID and cannot list the library. Revoke lost credentials on the same page.
+Secret Service stores one active login per server origin. The CLI renews one-hour access credentials on demand within a minute of expiry. Sign in again after 30 days without renewal or 90 days total. Existing logins created before this upgrade require one new browser login for automatic renewal.
+
+Concurrent commands share a lock under `~/.cache/snippetbox/locks`. Only the server origin hash appears in the filename. The file holds no credentials. Each process reads the keyring under the lock before deciding whether to refresh. The OS releases the lock on exit. Do not remove the file while commands are running.
+
+Use `snippetbox auth logout` to revoke and remove the saved login. In **Account → CLI access**, match the session ID from `snippetbox auth status` to revoke one or all browser sessions. If a refresh is interrupted after the server rotates credentials, you may need to sign in again.
+
+For SSH or CI, choose **Account → CLI access → Manage CLI access** after a recent sign-in. Choose a name, lifetime and a single snippet, collection or library. Save the displayed token in a secret manager. Single-snippet tokens require the snippet ID and cannot list the library. Revoke lost credentials on the same page.
 
 - `snippetbox auth login --token` prompts privately and saves the validated token to Secret Service.
 - `snippetbox --token list` prompts privately for just one command.

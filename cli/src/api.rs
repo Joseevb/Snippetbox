@@ -12,6 +12,7 @@ pub struct Client {
     http: blocking::Client,
     origin: Url,
     auth: HeaderValue,
+    login_id: Option<Uuid>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -31,6 +32,7 @@ struct Item {
 #[serde(rename_all = "camelCase")]
 struct Identity {
     user_id: String,
+    session_id: Option<Uuid>,
     name: String,
     scope: String,
     target: Option<Uuid>,
@@ -93,7 +95,7 @@ pub fn input(args: &Args, interactive: bool) -> Result<String> {
     };
     Ok(raw)
 }
-fn credential(raw: &str) -> Result<HeaderValue> {
+pub fn credential(raw: &str) -> Result<HeaderValue> {
     let missing = || Error::Auth("Invalid token format".into());
     let token = raw.trim();
     if !token.starts_with("sbx_")
@@ -120,16 +122,19 @@ pub fn transport() -> Result<blocking::Client> {
 impl Client {
     pub fn new(args: &Args, interactive: bool) -> Result<Self> {
         let origin = origin(&args.server)?;
-        let token = if interactive
+        let http = transport()?;
+        if interactive
             && !args.token
             && !args.token_stdin
             && std::env::var_os("SNIPPETBOX_TOKEN").is_none()
         {
-            crate::login::stored(&origin)?
+            let session = crate::session::current(&origin, &http, None)?;
+            let mut client = Self::with_token(origin, http, &session.access)?;
+            client.login_id = Some(session.login_id);
+            Ok(client)
         } else {
-            input(args, interactive)?
-        };
-        Self::with_token(origin, transport()?, &token)
+            Self::with_token(origin, http, &input(args, interactive)?)
+        }
     }
     pub fn revoke(&self) -> Result<()> {
         self.http
@@ -145,7 +150,12 @@ impl Client {
     }
     pub fn with_token(origin: Url, http: blocking::Client, token: &str) -> Result<Self> {
         let auth = credential(token)?;
-        Ok(Self { http, origin, auth })
+        Ok(Self {
+            http,
+            origin,
+            auth,
+            login_id: None,
+        })
     }
     fn get<T: serde::de::DeserializeOwned>(
         &self,
@@ -159,12 +169,21 @@ impl Client {
                 url.query_pairs_mut().append_pair(key, value);
             }
         }
-        let response = self
-            .http
-            .get(url)
-            .header("Authorization", self.auth.clone())
-            .send()
-            .map_err(|_| Error::Transport("Could not reach Snippetbox".into()))?;
+        let send = |auth: HeaderValue| {
+            self.http
+                .get(url.clone())
+                .header("Authorization", auth)
+                .send()
+                .map_err(|_| Error::Transport("Could not reach Snippetbox".into()))
+        };
+        let mut response = send(self.auth.clone())?;
+        if response.status() == 401
+            && let Some(id) = self.login_id
+        {
+            let updated =
+                crate::session::current(&self.origin, &self.http, Some((id, &self.auth)))?;
+            response = send(credential(&updated.access)?)?;
+        }
         match response.status().as_u16() {
             200 => {}
             401 | 403 => return Err(Error::Auth("Invalid, expired or insufficient token".into())),

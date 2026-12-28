@@ -8,6 +8,7 @@ mod disk;
 mod login;
 mod manifest;
 mod plan;
+mod session;
 
 use args::{Args, Command};
 use clap::Parser;
@@ -25,7 +26,9 @@ fn run(args: Args) -> Result<()> {
         !args.no_input && !args.json && io::stdin().is_terminal() && io::stderr().is_terminal();
     if let Command::Auth { command } = &args.command {
         match command {
-            args::Auth::Login => return login::login(&args, interactive),
+            args::Auth::Login { device_name } => {
+                return login::login(&args, interactive, device_name.as_deref());
+            }
             args::Auth::Logout => return login::logout(&args, interactive),
             args::Auth::Status => {}
         }

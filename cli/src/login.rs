@@ -1,7 +1,8 @@
+use crate::session::{LockedStore, Session};
 use crate::{Error, Result, api::Client, args::Args};
 use oauth2::{
     AuthType, AuthUrl, AuthorizationCode, ClientId, CsrfToken, PkceCodeChallenge, RedirectUrl,
-    TokenResponse, TokenUrl, basic::BasicClient,
+    TokenUrl, basic::BasicClient,
 };
 use reqwest::{Url, blocking};
 use std::{
@@ -10,23 +11,6 @@ use std::{
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
-
-fn key(origin: &Url) -> Result<keyring::Entry> {
-    keyring::Entry::new("snippetbox", origin.as_str()).map_err(|_| storage_error())
-}
-fn storage_error() -> Error {
-    Error::Auth(
-        "Secure storage unavailable. Use --token-stdin or SNIPPETBOX_TOKEN for one command.".into(),
-    )
-}
-pub fn stored(origin: &Url) -> Result<String> {
-    key(origin)?.get_password().map_err(|err| match err {
-        keyring::Error::NoEntry => {
-            Error::Auth("Run snippetbox auth login or provide a token.".into())
-        }
-        _ => storage_error(),
-    })
-}
 
 fn callback(line: &str, expected: &str) -> Option<std::result::Result<AuthorizationCode, ()>> {
     let target = line.strip_prefix("GET /callback?")?.split_once(' ')?.0;
@@ -84,7 +68,7 @@ fn wait(listener: TcpListener, state: &str, deadline: Instant) -> Result<Authori
     }
     Err(Error::Auth("Login timed out".into()))
 }
-fn browser(origin: &Url, http: &blocking::Client) -> Result<String> {
+fn browser(origin: &Url, http: &blocking::Client, device: Option<&str>) -> Result<Session> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let redirect = format!("http://{}/callback", listener.local_addr()?);
     let invalid = |_| Error::Usage("Invalid authorization URL".into());
@@ -115,27 +99,38 @@ fn browser(origin: &Url, http: &blocking::Client) -> Result<String> {
         state.secret(),
         Instant::now() + Duration::from_secs(180),
     )?;
-    let response = oauth
-        .exchange_code(code)
-        .set_pkce_verifier(verifier)
+    let mut exchange = oauth.exchange_code(code).set_pkce_verifier(verifier);
+    if let Some(name) = device {
+        exchange = exchange.add_extra_param("device_name", name);
+    }
+    let response = exchange
         .request(http)
         .map_err(|_| Error::Auth("Authorization failed or expired".into()))?;
-    Ok(response.access_token().secret().to_owned())
+    Session::browser(response)
 }
-pub fn login(args: &Args, interactive: bool) -> Result<()> {
+pub fn login(args: &Args, interactive: bool, device: Option<&str>) -> Result<()> {
     let origin = crate::api::origin(&args.server)?;
     let http = crate::api::transport()?;
-    let token = if args.token || args.token_stdin {
-        crate::api::input(args, interactive)?
+    let session = if args.token || args.token_stdin {
+        Session::personal(crate::api::input(args, interactive)?)
     } else {
         if !interactive {
             return Err(Error::Usage(
                 "Browser login requires an interactive terminal".into(),
             ));
         }
-        browser(&origin, &http)?
+        if let Some(name) = device
+            && (name.trim().is_empty()
+                || name.encode_utf16().count() > 64
+                || name.chars().any(char::is_control))
+        {
+            return Err(Error::Usage(
+                "Use a device name of 1–64 printable characters.".into(),
+            ));
+        }
+        browser(&origin, &http, device)?
     };
-    let client = Client::with_token(origin.clone(), http, &token)?;
+    let client = Client::with_token(origin.clone(), http, &session.access)?;
     client.status(args.json)?;
     if args.token_stdin {
         eprintln!(
@@ -143,18 +138,11 @@ pub fn login(args: &Args, interactive: bool) -> Result<()> {
         );
         return Ok(());
     }
-    if key(&origin)
-        .and_then(|store| {
-            store
-                .set_password(token.trim())
-                .map_err(|_| storage_error())
-        })
-        .is_err()
-    {
+    if let Err(error) = LockedStore::open(&origin).and_then(|store| store.save(&session)) {
         if !args.token {
             let _ = client.revoke();
         }
-        return Err(storage_error());
+        return Err(error);
     }
     eprintln!("Saved in Secret Service for {origin}");
     Ok(())
@@ -168,11 +156,11 @@ pub fn logout(args: &Args, interactive: bool) -> Result<()> {
         return Err(Error::Auth("Unset SNIPPETBOX_TOKEN and run interactively to remove a saved login. Revoke external tokens in Account.".into()));
     }
     let origin = crate::api::origin(&args.server)?;
-    let client = Client::new(args, interactive)?;
+    let store = LockedStore::open(&origin)?;
+    let session = store.read()?;
+    let client = Client::with_token(origin.clone(), crate::api::transport()?, &session.access)?;
     let result = client.revoke();
-    key(&origin)?
-        .delete_credential()
-        .map_err(|_| storage_error())?;
+    store.clear()?;
     result?;
     eprintln!("Logged out of {origin}");
     Ok(())
