@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   cliSettings: vi.fn(),
   createToken: vi.fn(),
   revokeToken: vi.fn(),
+  revokeCliSessions: vi.fn(),
 }));
 vi.mock('#/features/cli/server/tokens.functions', () => api);
 afterEach(() => {
@@ -28,6 +29,7 @@ it('shows a new token once and lets its owner revoke it', async () => {
     items: [{ id: crypto.randomUUID(), title: 'One' }],
     folders: [{ id: crypto.randomUUID(), title: 'Tools' }],
     tokens: [],
+    sessions: [],
   };
   api.cliSettings.mockResolvedValueOnce(settings).mockResolvedValue({
     ...settings,
@@ -35,7 +37,7 @@ it('shows a new token once and lets its owner revoke it', async () => {
   });
   api.createToken.mockResolvedValue('issued-secret');
   render(<CliAccess />);
-  fireEvent.click(screen.getByText('Manage CLI tokens'));
+  fireEvent.click(screen.getByText('Manage CLI access'));
   fireEvent.change(await screen.findByLabelText('Token name'), { target: { value: 'Test' } });
   const trigger = screen.getAllByRole('combobox')[0]!;
   Element.prototype.scrollIntoView = vi.fn();
@@ -48,4 +50,29 @@ it('shows a new token once and lets its owner revoke it', async () => {
   expect(screen.queryByDisplayValue('issued-secret')).toBeNull();
   fireEvent.click(screen.getByText('Revoke'));
   await waitFor(() => expect(api.revokeToken).toHaveBeenCalledWith({ data: 'one' }));
+});
+
+it('separates device revocation from personal tokens and confirms bulk sign-out', async () => {
+  const item = {
+    id: crypto.randomUUID(),
+    createdAt: new Date(),
+    expiresAt: new Date(),
+    idleUntil: new Date(),
+    lastUsedAt: new Date(),
+  };
+  api.cliSettings.mockResolvedValue({ items: [], folders: [], tokens: [], sessions: [item] });
+  render(<CliAccess />);
+  fireEvent.click(screen.getByText('Manage CLI access'));
+  await screen.findByText(item.id.slice(0, 8));
+  fireEvent.click(screen.getByText('Revoke session'));
+  await waitFor(() => expect(api.revokeCliSessions).toHaveBeenCalledWith({ data: item.id }));
+  await waitFor(() =>
+    expect(screen.getByText('Revoke all sessions').hasAttribute('disabled')).toBe(false),
+  );
+  fireEvent.click(screen.getByText('Revoke all sessions'));
+  fireEvent.click(screen.getByText('Cancel'));
+  fireEvent.click(screen.getByText('Revoke all sessions'));
+  fireEvent.click(screen.getByText('Sign out all CLI sessions'));
+  await waitFor(() => expect(api.revokeCliSessions).toHaveBeenCalledWith({ data: null }));
+  expect(api.revokeToken).not.toHaveBeenCalled();
 });

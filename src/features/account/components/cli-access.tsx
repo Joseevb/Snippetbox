@@ -4,10 +4,16 @@ import { useState } from 'react';
 import { Button } from '#/components/ui/button';
 import { Input } from '#/components/ui/input';
 import { tokenForm } from '#/features/cli/schema';
-import { cliSettings, createToken, revokeToken } from '#/features/cli/server/tokens.functions';
+import {
+  cliSettings,
+  createToken,
+  revokeCliSessions,
+  revokeToken,
+} from '#/features/cli/server/tokens.functions';
 import { defineFormConfig } from '#/lib/form/define-form-config';
 
 import { AccountForm } from './account-form';
+import { CliSessions } from './cli-sessions';
 
 type Settings = Awaited<ReturnType<typeof cliSettings>>;
 function formFields({ items, folders }: Settings) {
@@ -39,9 +45,9 @@ export function CliAccess() {
   const [settings, setSettings] = useState<Settings>();
   const [token, setToken] = useState('');
   const [failed, setFailed] = useState(false);
-  async function refresh(id?: string) {
+  async function refresh(change?: () => Promise<void>) {
     const result = await Result.tryPromise(async () => {
-      if (id) await revokeToken({ data: id });
+      await change?.();
       return cliSettings();
     });
     setFailed(result.isErr());
@@ -56,10 +62,15 @@ export function CliAccess() {
       {failed && <p role="alert">Could not update tokens. Please retry.</p>}
       {!settings ? (
         <Button variant="outline" onClick={() => refresh()}>
-          Manage CLI tokens
+          Manage CLI access
         </Button>
       ) : (
         <>
+          <CliSessions
+            sessions={settings.sessions}
+            revoke={(id) => refresh(() => revokeCliSessions({ data: id }))}
+          />
+          <h3 className="font-medium">Personal access tokens</h3>
           {settings.tokens.map((item) => (
             <div key={item.id} className="flex items-center justify-between gap-2">
               <div className="min-w-0 break-all">
@@ -72,7 +83,7 @@ export function CliAccess() {
                 variant="outline"
                 onClick={() => {
                   setToken('');
-                  refresh(item.id);
+                  refresh(() => revokeToken({ data: item.id }));
                 }}
               >
                 Revoke

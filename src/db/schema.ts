@@ -194,3 +194,23 @@ export const cliCodes = sqliteTable(
   },
   (table) => [index('cli_code_expiry_idx').on(table.expiresAt)],
 );
+
+// A browser grant owns a rotating credential pair. Deleting its access row
+// also removes the grant and its complete replay history.
+export const cliSessions = sqliteTable('cli_sessions', {
+  tokenId: text()
+    .primaryKey()
+    .references(() => cliTokens.id, { onDelete: 'cascade' }),
+  expiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  idleUntil: integer({ mode: 'timestamp_ms' }).notNull(),
+});
+
+export const cliRefreshTokens = sqliteTable(
+  'cli_refresh_tokens',
+  {
+    digest: text().primaryKey(),
+    tokenId: foreignColumn(cliSessions.tokenId, { onDelete: 'cascade' }),
+    consumedAt: integer({ mode: 'timestamp_ms' }),
+  },
+  (table) => [index('cli_refresh_session_idx').on(table.tokenId)],
+);

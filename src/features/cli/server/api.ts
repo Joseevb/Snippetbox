@@ -102,8 +102,8 @@ async function handle(request: Request) {
   if (!allowRead(grant.id)) return reply({ error: 'rate_limited' }, 429);
   const url = new URL(request.url);
   if (url.pathname === '/api/v1/me') {
-    const { userId, name, scope, target, expiresAt } = grant;
-    return reply({ userId, name, scope, target, expiresAt });
+    const { userId, name, scope, target, expiresAt, sessionId } = grant;
+    return reply({ userId, name, scope, target, expiresAt, sessionId });
   }
   if (url.pathname === '/api/v1/snippets') return list(grant, url);
   const match = /^\/api\/v1\/snippets\/([^/]+)(\/manifest)?$/.exec(url.pathname);

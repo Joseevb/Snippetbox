@@ -1,13 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { authenticate, revoke } from '#/features/cli/server/tokens';
+import { logout } from '#/features/cli/server/tokens';
 
 export const Route = createFileRoute('/api/v1/revoke')({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const grant = await authenticate(request.headers.get('authorization'));
-        if (grant) await revoke(grant.userId, grant.id);
+        await logout(request.headers.get('authorization'));
         return new Response(null, { status: 204 });
       },
     },

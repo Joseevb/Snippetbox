@@ -5,10 +5,12 @@ import { and, eq, gt, lte } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 
 import { db } from '#/db/index';
-import { cliCodes, cliTokens } from '#/db/schema';
+import { cliCodes } from '#/db/schema';
 
-import { consent, exchangeForm } from '../schema';
-import { digest } from './tokens';
+import type { exchangeForm } from '../schema';
+
+import { consent, tokenRequest } from '../schema';
+import { beginSession, digest, rotate } from './sessions';
 
 export async function authorize(userId: string, input: z.infer<typeof consent>) {
   const data = consent.parse(input);
@@ -38,16 +40,7 @@ async function redeem(data: z.infer<typeof exchangeForm>) {
       )
       .returning({ userId: cliCodes.userId })
       .get();
-    if (!row) return null;
-    const token = 'sbx_' + randomBytes(32).toString('base64url');
-    await tx.insert(cliTokens).values({
-      userId: row.userId,
-      name: 'CLI browser login',
-      scope: 'library',
-      digest: digest(token),
-      expiresAt: new Date(Date.now() + 3600000),
-    });
-    return { access_token: token, token_type: 'Bearer', expires_in: 3600 };
+    return row ? beginSession(tx, row.userId, data.device_name) : null;
   });
 }
 export async function exchange(request: Request) {
@@ -58,11 +51,15 @@ export async function exchange(request: Request) {
     Number(request.headers.get('content-length') ?? Infinity) > 4096
   )
     return respond({ error: 'invalid_request' }, 400);
-  const parsed = exchangeForm.safeParse(
+  const parsed = tokenRequest.safeParse(
     Object.fromEntries(new URLSearchParams(await request.text())),
   );
   if (!parsed.success) return respond({ error: 'invalid_request' }, 400);
-  const result = await Result.tryPromise(() => redeem(parsed.data));
+  const result = await Result.tryPromise(() =>
+    parsed.data.grant_type === 'refresh_token'
+      ? rotate(parsed.data.refresh_token)
+      : redeem(parsed.data),
+  );
   if (result.isErr()) return respond({ error: 'server_error' }, 500);
   return result.value ? respond(result.value, 200) : respond({ error: 'invalid_grant' }, 400);
 }

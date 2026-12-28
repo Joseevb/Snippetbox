@@ -51,9 +51,10 @@ function ConsentPage() {
             <>
               <p>
                 Allow the CLI on this computer to list and download all ordinary snippets for{' '}
-                <strong>{session.user.email}</strong> for one hour?
+                <strong>{session.user.email}</strong> for up to 90 days?
               </p>
               <p className="text-sm text-subtle">
+                Access ends after 30 days of inactivity. Revoke it under Account → CLI access.
                 Secret snippets are excluded. Only approve if you just ran snippetbox auth login on
                 this computer.
               </p>
