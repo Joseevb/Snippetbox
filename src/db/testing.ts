@@ -9,7 +9,6 @@ export function createTestEnv() {
   return {
     env: {
       TURSO_DATABASE_URL: 'file:' + join(dir, 'test.db'),
-      TURSO_AUTH_TOKEN: 'test',
       BETTER_AUTH_SECRET: 'local-only-share-test-key-123456789',
     },
   };

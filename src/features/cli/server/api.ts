@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import * as z from 'zod';
 
 import { db } from '#/db/index';
-import { snippetsToCollections as links, snippets } from '#/db/schema';
+import { collections, snippetsToCollections as links, snippets } from '#/db/schema';
 
 import { perMinute } from './limit';
 import { authenticate } from './tokens';
@@ -43,6 +43,28 @@ function reply(body: unknown, status = 200) {
       ...(status === 429 ? { 'Retry-After': '60' } : {}),
     },
   });
+}
+const collectionQuery = query.omit({ collectionId: true });
+async function listCollections(grant: Grant, url: URL) {
+  if (grant.scope === 'snippet') return reply({ error: 'insufficient_scope' }, 403);
+  const parsed = collectionQuery.safeParse(Object.fromEntries(url.searchParams));
+  if (!parsed.success) return reply({ error: 'invalid_request' }, 400);
+  const { q, cursor, limit } = parsed.data;
+  const rows = await db
+    .select({ id: collections.id, title: collections.title })
+    .from(collections)
+    .where(
+      and(
+        eq(collections.userId, grant.userId),
+        grant.scope === 'collection' ? eq(collections.id, grant.target ?? '') : undefined,
+        cursor ? gt(collections.id, cursor) : undefined,
+        q ? sql`instr(lower(${collections.title}),lower(${q}))>0` : undefined,
+      ),
+    )
+    .orderBy(asc(collections.id))
+    .limit(limit + 1);
+  const items = rows.slice(0, limit);
+  return reply({ items, nextCursor: rows.length > limit ? items.at(-1)?.id : null });
 }
 async function list(grant: Grant, url: URL) {
   if (grant.scope === 'snippet') return reply({ error: 'insufficient_scope' }, 403);
@@ -102,9 +124,10 @@ async function handle(request: Request) {
   if (!allowRead(grant.id)) return reply({ error: 'rate_limited' }, 429);
   const url = new URL(request.url);
   if (url.pathname === '/api/v1/me') {
-    const { userId, name, scope, target, expiresAt } = grant;
-    return reply({ userId, name, scope, target, expiresAt });
+    const { userId, name, scope, target, expiresAt, sessionId } = grant;
+    return reply({ userId, name, scope, target, expiresAt, sessionId });
   }
+  if (url.pathname === '/api/v1/collections') return listCollections(grant, url);
   if (url.pathname === '/api/v1/snippets') return list(grant, url);
   const match = /^\/api\/v1\/snippets\/([^/]+)(\/manifest)?$/.exec(url.pathname);
   const id = z.uuid().safeParse(match?.[1]);

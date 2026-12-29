@@ -8,6 +8,7 @@
   "scripts": {
     "auth:generate": "vp dlx --bun auth@latest generate --output=src/db/auth-schema.ts -y",
     "build": "vp build",
+    "cli": "node scripts/cli.mjs",
     "cn:add": "vp dlx shadcn@latest add",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

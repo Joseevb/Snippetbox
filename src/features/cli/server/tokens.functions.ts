@@ -6,6 +6,7 @@ import { ensureAuthenticated } from '#/lib/auth.middlerware';
 import { consent, tokenForm } from '../schema';
 import { perMinute } from './limit';
 import { authorize } from './oauth';
+import { revokeSessions } from './sessions';
 import { issue, revoke, settings } from './tokens';
 
 const allowIssue = perMinute(10);
@@ -27,3 +28,7 @@ export const approveCli = post
       throw new Error('Review the account and try again');
     return authorize(context.user.id, data);
   });
+
+export const revokeCliSessions = post
+  .validator(z.uuid().nullable())
+  .handler(({ context, data }) => revokeSessions(context.user.id, data));

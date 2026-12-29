@@ -1,15 +1,16 @@
-import { and, asc, eq, gt } from 'drizzle-orm';
-import { createHash, randomBytes } from 'node:crypto';
+import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
 
 import { db } from '#/db/index';
-import { cliTokens, collections, snippets, users } from '#/db/schema';
+import { cliSessions, cliTokens, collections, snippets, users } from '#/db/schema';
 
 import type { TokenForm } from '../schema';
 
-export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+import { digest } from './sessions';
+
 const ordinary = (userId: string) => and(eq(snippets.userId, userId), eq(snippets.secret, false));
 export async function settings(userId: string) {
-  const [tokens, items, folders] = await Promise.all([
+  const [tokens, items, folders, sessions] = await Promise.all([
     db
       .select({
         id: cliTokens.id,
@@ -20,7 +21,8 @@ export async function settings(userId: string) {
         lastUsedAt: cliTokens.lastUsedAt,
       })
       .from(cliTokens)
-      .where(eq(cliTokens.userId, userId))
+      .leftJoin(cliSessions, eq(cliSessions.tokenId, cliTokens.id))
+      .where(and(eq(cliTokens.userId, userId), isNull(cliSessions.tokenId)))
       .orderBy(asc(cliTokens.createdAt)),
     db
       .select({ id: snippets.id, title: snippets.title })
@@ -32,8 +34,21 @@ export async function settings(userId: string) {
       .from(collections)
       .where(eq(collections.userId, userId))
       .orderBy(asc(collections.title)),
+    db
+      .select({
+        id: cliTokens.id,
+        name: cliTokens.name,
+        createdAt: cliTokens.createdAt,
+        lastUsedAt: cliTokens.lastUsedAt,
+        expiresAt: cliSessions.expiresAt,
+        idleUntil: cliSessions.idleUntil,
+      })
+      .from(cliTokens)
+      .innerJoin(cliSessions, eq(cliSessions.tokenId, cliTokens.id))
+      .where(and(eq(cliTokens.userId, userId), gt(cliSessions.idleUntil, new Date())))
+      .orderBy(asc(cliTokens.createdAt)),
   ]);
-  return { tokens, items, folders };
+  return { tokens, items, folders, sessions };
 }
 export async function issue(userId: string, { name, days, grant }: TokenForm) {
   const scope =
@@ -69,6 +84,7 @@ export async function authenticate(header: string | null) {
   const row = await db
     .select({
       id: cliTokens.id,
+      sessionId: cliSessions.tokenId,
       userId: cliTokens.userId,
       name: users.name,
       scope: cliTokens.scope,
@@ -77,10 +93,17 @@ export async function authenticate(header: string | null) {
       lastUsedAt: cliTokens.lastUsedAt,
     })
     .from(cliTokens)
+    .leftJoin(cliSessions, eq(cliSessions.tokenId, cliTokens.id))
     .innerJoin(users, eq(users.id, cliTokens.userId))
     .where(and(eq(cliTokens.digest, digest(header.slice(7))), gt(cliTokens.expiresAt, new Date())))
     .get();
   if (row && (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() > 60000))
     await db.update(cliTokens).set({ lastUsedAt: new Date() }).where(eq(cliTokens.id, row.id));
   return row;
+}
+
+// Expired access tokens may still log their own device out, never read data.
+export async function logout(header: string | null) {
+  if (!header || !/^Bearer sbx_[A-Za-z0-9_-]{43}$/i.test(header)) return;
+  await db.delete(cliTokens).where(eq(cliTokens.digest, digest(header.slice(7))));
 }

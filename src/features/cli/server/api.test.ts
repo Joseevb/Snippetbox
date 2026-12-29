@@ -18,7 +18,13 @@ import { cliRequest } from './api';
 import { perMinute } from './limit';
 import { exchange } from './oauth';
 import { issue, revoke, settings } from './tokens';
-import { approveCli, cliSettings, createToken, revokeToken } from './tokens.functions';
+import {
+  approveCli,
+  cliSettings,
+  createToken,
+  revokeCliSessions,
+  revokeToken,
+} from './tokens.functions';
 
 vi.mock('#/env', async () => (await import('#/db/testing')).createTestEnv());
 vi.mock('#/lib/auth.middlerware', () => ({ ensureAuthenticated: {} }));
@@ -130,6 +136,26 @@ it('supports clone-only snapshots, inventory and pinned revisions', async () => 
   });
   expect((await request(path + 'old', token)).status).toBe(409);
 });
+it('limits collection discovery to the owner and grant', async () => {
+  const personal = await issue('a', library);
+  const scoped = await issue('a', { ...library, grant: `collection:${folder}` });
+  const restricted = await issue('a', { ...library, grant: `snippet:${id}` });
+  const second = crypto.randomUUID();
+  await db.insert(collections).values([
+    { id: second, userId: 'a', title: 'Extra' },
+    { id: crypto.randomUUID(), userId: 'b', title: 'Example' },
+  ]);
+  const expected = { items: [{ id: folder, title: 'Example' }], nextCursor: null };
+  expect(await (await request('collections?q=amp', personal)).json()).toEqual(expected);
+  expect(await (await request('collections', scoped)).json()).toEqual(expected);
+  expect((await request('collections', restricted)).status).toBe(403);
+  expect((await request('collections?cursor=bad', personal)).status).toBe(400);
+  const first = await (await request('collections?limit=1', personal)).json();
+  const next = await (await request('collections?cursor=' + first.nextCursor, personal)).json();
+  expect(next.items).toHaveLength(1);
+  expect(next.items[0].id).not.toBe(first.items[0].id);
+  await db.delete(collections).where(eq(collections.id, second));
+});
 it('rechecks collection membership on download', async () => {
   const token = await issue('a', { ...library, grant: `collection:${folder}` });
   expect((await settings('a')).folders).toHaveLength(1);
@@ -185,8 +211,11 @@ it('binds a single-use code to the approving account, verifier and loopback port
   expect((await send({ code_verifier: 'a'.repeat(43) })).status).toBe(400);
   expect((await send({ redirect_uri: 'http://127.0.0.1:4568/callback' })).status).toBe(400);
   expect((await send({ client_id: 'other' })).status).toBe(400);
-  const success = await send({});
+  const success = await send({ device_name: 'Work PC' });
+  expect((await cliSettings()).sessions[0]?.name).toBe('Work PC');
   expect(success.status).toBe(200);
   expect((await request('me', (await success.json()).access_token)).status).toBe(200);
   expect((await send({})).status).toBe(400);
+  await revokeCliSessions({ data: null });
+  expect((await cliSettings()).sessions).toHaveLength(0);
 });

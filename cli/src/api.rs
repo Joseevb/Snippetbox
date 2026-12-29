@@ -12,25 +12,28 @@ pub struct Client {
     http: blocking::Client,
     origin: Url,
     auth: HeaderValue,
+    login_id: Option<Uuid>,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Page {
-    items: Vec<Item>,
-    next_cursor: Option<Uuid>,
+pub(crate) struct Page {
+    pub(crate) items: Vec<Item>,
+    pub(crate) next_cursor: Option<Uuid>,
 }
 #[derive(Deserialize, Serialize)]
-struct Item {
-    id: Uuid,
-    title: String,
-    language: String,
+pub(crate) struct Item {
+    pub(crate) id: Uuid,
+    pub(crate) title: String,
+    #[serde(default)]
+    pub(crate) language: String,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Identity {
     user_id: String,
+    session_id: Option<Uuid>,
     name: String,
     scope: String,
     target: Option<Uuid>,
@@ -93,7 +96,7 @@ pub fn input(args: &Args, interactive: bool) -> Result<String> {
     };
     Ok(raw)
 }
-fn credential(raw: &str) -> Result<HeaderValue> {
+pub fn credential(raw: &str) -> Result<HeaderValue> {
     let missing = || Error::Auth("Invalid token format".into());
     let token = raw.trim();
     if !token.starts_with("sbx_")
@@ -120,16 +123,19 @@ pub fn transport() -> Result<blocking::Client> {
 impl Client {
     pub fn new(args: &Args, interactive: bool) -> Result<Self> {
         let origin = origin(&args.server)?;
-        let token = if interactive
+        let http = transport()?;
+        if interactive
             && !args.token
             && !args.token_stdin
             && std::env::var_os("SNIPPETBOX_TOKEN").is_none()
         {
-            crate::login::stored(&origin)?
+            let session = crate::session::current(&origin, &http, None)?;
+            let mut client = Self::with_token(origin, http, &session.access)?;
+            client.login_id = Some(session.login_id);
+            Ok(client)
         } else {
-            input(args, interactive)?
-        };
-        Self::with_token(origin, transport()?, &token)
+            Self::with_token(origin, http, &input(args, interactive)?)
+        }
     }
     pub fn revoke(&self) -> Result<()> {
         self.http
@@ -145,7 +151,12 @@ impl Client {
     }
     pub fn with_token(origin: Url, http: blocking::Client, token: &str) -> Result<Self> {
         let auth = credential(token)?;
-        Ok(Self { http, origin, auth })
+        Ok(Self {
+            http,
+            origin,
+            auth,
+            login_id: None,
+        })
     }
     fn get<T: serde::de::DeserializeOwned>(
         &self,
@@ -159,12 +170,21 @@ impl Client {
                 url.query_pairs_mut().append_pair(key, value);
             }
         }
-        let response = self
-            .http
-            .get(url)
-            .header("Authorization", self.auth.clone())
-            .send()
-            .map_err(|_| Error::Transport("Could not reach Snippetbox".into()))?;
+        let send = |auth: HeaderValue| {
+            self.http
+                .get(url.clone())
+                .header("Authorization", auth)
+                .send()
+                .map_err(|_| Error::Transport("Could not reach Snippetbox".into()))
+        };
+        let mut response = send(self.auth.clone())?;
+        if response.status() == 401
+            && let Some(id) = self.login_id
+        {
+            let updated =
+                crate::session::current(&self.origin, &self.http, Some((id, &self.auth)))?;
+            response = send(credential(&updated.access)?)?;
+        }
         match response.status().as_u16() {
             200 => {}
             401 | 403 => return Err(Error::Auth("Invalid, expired or insufficient token".into())),
@@ -189,7 +209,24 @@ impl Client {
             return Err(Error::Transport("Invalid account response".into()));
         }
         me["origin"] = self.origin.as_str().into();
-        print_metadata(&me, json);
+        if !json && std::io::stdout().is_terminal() {
+            println!(
+                "{}  {}",
+                console::style("Signed in").green().bold(),
+                self.origin
+            );
+            println!("  Account    {:?}", identity.name);
+            println!("  Access     {:?}", identity.scope);
+            if let Some(target) = identity.target {
+                println!("  Target     {target}");
+            }
+            if let Some(session) = identity.session_id {
+                println!("  Session    {session}");
+            }
+            println!("  Access token expires    {:?}", identity.expires_at);
+        } else {
+            print_metadata(&me, json);
+        }
         Ok(())
     }
     pub fn inspect(&self, id: Uuid, json: bool) -> Result<()> {
@@ -202,6 +239,27 @@ impl Client {
         print_metadata(&serde_json::json!(info), json);
         Ok(())
     }
+    pub fn collections(&self, search: Option<String>, cursor: Option<Uuid>) -> Result<Page> {
+        self.get(
+            "collections",
+            &[("q", search), ("cursor", cursor.map(|id| id.to_string()))],
+        )
+    }
+    pub fn page(
+        &self,
+        search: Option<String>,
+        collection: Option<Uuid>,
+        cursor: Option<Uuid>,
+    ) -> Result<Page> {
+        self.get(
+            "snippets",
+            &[
+                ("q", search),
+                ("collectionId", collection.map(|v| v.to_string())),
+                ("cursor", cursor.map(|v| v.to_string())),
+            ],
+        )
+    }
     pub fn list(
         &self,
         search: Option<String>,
@@ -209,19 +267,17 @@ impl Client {
         cursor: Option<Uuid>,
         json: bool,
     ) -> Result<()> {
-        let page = self.get::<Page>(
-            "snippets",
-            &[
-                ("q", search),
-                ("collectionId", collection.map(|v| v.to_string())),
-                ("cursor", cursor.map(|v| v.to_string())),
-            ],
-        )?;
+        let page = self.page(search, collection, cursor)?;
         if json {
             println!("{}", serde_json::json!(page))
         } else {
             for item in page.items {
-                println!("{}  {:?}  {:?}", item.id, item.title, item.language)
+                println!(
+                    "{}  {}  {}",
+                    console::style(item.id).dim(),
+                    console::style(format!("{:?}", item.title)).bold(),
+                    console::style(format!("{:?}", item.language)).cyan()
+                )
             }
             if let Some(cursor) = page.next_cursor {
                 eprintln!("Next page: --cursor {cursor}")

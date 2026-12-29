@@ -28,6 +28,20 @@ export const consent = z.object({
 export const exchangeForm = z.strictObject({
   ...client,
   grant_type: z.literal('authorization_code'),
+  device_name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[^\p{Cc}]+$/u)
+    .optional(),
   code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   code_verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
 });
+
+export const refreshForm = z.strictObject({
+  client_id: client.client_id,
+  grant_type: z.literal('refresh_token'),
+  refresh_token: z.string().regex(/^sbxr_[A-Za-z0-9_-]{43}$/),
+});
+export const tokenRequest = z.discriminatedUnion('grant_type', [exchangeForm, refreshForm]);

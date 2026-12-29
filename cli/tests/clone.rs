@@ -37,7 +37,12 @@ fn run(root: &Path, fixture: &str, args: &[&str], input: Option<&str>) -> Output
         // util-linux script supplies a real pseudo-terminal, including EOF semantics.
         let mut command = Command::new("script");
         command
-            .args(["-qefc", "exec \"$CLI\" clone \"$ID\"", "/dev/null"])
+            .args([
+                "-qefc",
+                "stty rows 2 cols 80; exec \"$CLI\" clone \"$ID\"",
+                "/dev/null",
+            ])
+            .env("TERM", "xterm")
             .env("CLI", BINARY)
             .env("ID", ID);
         command
@@ -189,4 +194,34 @@ fn conflict_choices_are_stable_and_cancel_is_atomic() {
         assert_eq!(fs::read_to_string(root.join(file)).unwrap(), value);
     }
     assert_eq!(fs::read_dir(root).unwrap().count(), 6);
+}
+
+#[test]
+fn interactive_menu_works_in_short_and_unsized_terminals() {
+    for size in ["rows 8 cols 80", "rows 0 cols 0"] {
+        let mut child = Command::new("script")
+            .args([
+                "-qefc",
+                &format!("stty {size}; exec \"$CLI\" clone"),
+                "/dev/null",
+            ])
+            .env("CLI", BINARY)
+            .env("TERM", "xterm-256color")
+            .env("SNIPPETBOX_URL", "http://127.0.0.1:1")
+            .env("SNIPPETBOX_TOKEN", format!("sbx_{}", "a".repeat(43)))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(b"q\n").unwrap();
+        let output = child.wait_with_output().unwrap();
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            text.contains("◆")
+                && text.contains("❯")
+                && text.contains("Snippet")
+                && text.contains("Collection"),
+            "{text}"
+        );
+    }
 }

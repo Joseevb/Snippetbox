@@ -1,7 +1,6 @@
 import { mutationOptions, useMutation } from '@tanstack/react-query';
 
 import type { SocialProvider } from '#/lib/social-providers';
-import type { AuthDestination } from '#/types/routes';
 
 import { Button } from '#/components/ui/button';
 import { Separator } from '#/components/ui/separator';
@@ -11,7 +10,11 @@ import { authResult } from '#/lib/auth-result';
 import { socialProviders } from '#/lib/social-providers';
 
 type ProviderId = SocialProvider['id'];
-type Props = { enabled: Record<ProviderId, boolean>; destination: AuthDestination };
+type Props = {
+  enabled: Record<ProviderId, boolean>;
+  callbackURL: string;
+  errorCallbackURL: string;
+};
 
 function SocialButton({
   provider,
@@ -35,7 +38,7 @@ function SocialButton({
   );
 }
 
-export function SocialSignOn({ enabled, destination }: Readonly<Props>) {
+export function SocialSignOn({ enabled, callbackURL, errorCallbackURL }: Readonly<Props>) {
   const providers = socialProviders.filter(({ id }) => enabled[id]);
   const login = useMutation(
     mutationOptions({
@@ -43,8 +46,8 @@ export function SocialSignOn({ enabled, destination }: Readonly<Props>) {
         authResult(() =>
           authClient.signIn.social({
             provider,
-            callbackURL: destination,
-            errorCallbackURL: '/auth?redirect=' + encodeURIComponent(destination),
+            callbackURL,
+            errorCallbackURL,
           }),
         ),
     }),

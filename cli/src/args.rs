@@ -46,7 +46,11 @@ pub enum Command {
     Inspect { id: Uuid },
     /// Preview or install the complete saved tree.
     Clone {
-        id: Uuid,
+        /// Snippet UUID or title search. Omit to browse. Automation requires a UUID.
+        snippet: Option<String>,
+        /// Clone a collection by title or UUID, or browse collections.
+        #[arg(long, short='c', conflicts_with_all=["file","revision"])]
+        collection: bool,
         /// Required for single snippets without a stored path.
         #[arg(long)]
         file: Option<String>,
@@ -62,7 +66,11 @@ pub enum Command {
 #[derive(Subcommand)]
 pub enum Auth {
     /// Open a browser or use --token to save a personal token.
-    Login,
+    Login {
+        /// Optional name shown in Account → CLI access. No hostname is sent by default.
+        #[arg(long, conflicts_with_all=["token","token_stdin"])]
+        device_name: Option<String>,
+    },
     Status,
     /// Revoke and remove the saved login.
     Logout,

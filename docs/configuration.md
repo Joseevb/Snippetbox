@@ -2,12 +2,12 @@
 
 Start with the [local setup](../README.md#run-locally). Keep server settings in the environment or an uncommitted `.env.local`. Restart after changes. Omit unused optional values because [environment validation](../src/env.ts) treats empty strings as values.
 
-## Turso Cloud and authentication
+## Database and authentication
 
 | Variable             | Value                                                                                  |
 | -------------------- | -------------------------------------------------------------------------------------- |
-| `TURSO_DATABASE_URL` | Database URL beginning with `libsql://`.                                               |
-| `TURSO_AUTH_TOKEN`   | Database token with read and write access. Keep it server-side.                        |
+| `TURSO_DATABASE_URL` | Use `file:./local.db` locally or a `libsql://` URL for Turso Cloud.                    |
+| `TURSO_AUTH_TOKEN`   | Required only for Turso Cloud. Omit for local files.                                   |
 | `BETTER_AUTH_URL`    | App origin including scheme and port, such as `http://localhost:3000`                  |
 | `BETTER_AUTH_SECRET` | A randomly generated secret of at least 32 characters. Keep it stable across restarts. |
 
