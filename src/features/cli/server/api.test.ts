@@ -136,6 +136,26 @@ it('supports clone-only snapshots, inventory and pinned revisions', async () => 
   });
   expect((await request(path + 'old', token)).status).toBe(409);
 });
+it('limits collection discovery to the owner and grant', async () => {
+  const personal = await issue('a', library);
+  const scoped = await issue('a', { ...library, grant: `collection:${folder}` });
+  const restricted = await issue('a', { ...library, grant: `snippet:${id}` });
+  const second = crypto.randomUUID();
+  await db.insert(collections).values([
+    { id: second, userId: 'a', title: 'Extra' },
+    { id: crypto.randomUUID(), userId: 'b', title: 'Example' },
+  ]);
+  const expected = { items: [{ id: folder, title: 'Example' }], nextCursor: null };
+  expect(await (await request('collections?q=amp', personal)).json()).toEqual(expected);
+  expect(await (await request('collections', scoped)).json()).toEqual(expected);
+  expect((await request('collections', restricted)).status).toBe(403);
+  expect((await request('collections?cursor=bad', personal)).status).toBe(400);
+  const first = await (await request('collections?limit=1', personal)).json();
+  const next = await (await request('collections?cursor=' + first.nextCursor, personal)).json();
+  expect(next.items).toHaveLength(1);
+  expect(next.items[0].id).not.toBe(first.items[0].id);
+  await db.delete(collections).where(eq(collections.id, second));
+});
 it('rechecks collection membership on download', async () => {
   const token = await issue('a', { ...library, grant: `collection:${folder}` });
   expect((await settings('a')).folders).toHaveLength(1);

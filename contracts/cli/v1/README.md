@@ -5,12 +5,13 @@ The read API accepts `Authorization: Bearer <token>` over HTTPS. Responses are p
 | Route                              | Response                                                                                               |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | GET /api/v1/me                     | userId, name, scope, target, expiresAt, sessionId (nullable)                                           |
+| GET /api/v1/collections            | items with id and title, plus nextCursor (nullable)                                                    |
 | GET /api/v1/snippets               | items with id, title and language, plus nextCursor (nullable)                                          |
 | GET /api/v1/snippets/{id}          | schemaVersion, id, revision, title, kind, bytes and entries with path and bytes (null for directories) |
 | GET /api/v1/snippets/{id}/manifest | [Tree example](tree.json) or single with language and code in place of entries                         |
 | POST /api/v1/revoke                | Revoke the presented bearer token, 204                                                                 |
 
-Pass `q`, `collectionId`, `cursor` and `limit` (1–100, default 30) to list. Results are ordered by UUID. Single-snippet credentials cannot enumerate. Collection scope follows live membership. Guest libraries and secrets are excluded. Both detail routes accept an optional opaque `revision` parameter. A changed revision returns 409. No historical versions are stored.
+Pass `q`, `collectionId`, `cursor` and `limit` (1–100, default 30) to list. Collection listing takes the same parameters except `collectionId`. Library grants list owned collections, collection grants see only their own target and single-snippet grants receive 403. Results are ordered by UUID. Single-snippet credentials cannot enumerate. Collection scope follows live membership. Guest libraries and secrets are excluded. Both detail routes accept an optional opaque `revision` parameter. A changed revision returns 409. No historical versions are stored.
 
 Trees use relative paths, at most 500 entries, 32 components per path and 2,000,000 bytes of UTF-8 content. Directory content is null. An empty string creates an empty file. Single snippets require a client-supplied filename and support up to 100,000 UTF-16 code units.
 
