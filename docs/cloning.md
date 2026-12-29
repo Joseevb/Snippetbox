@@ -57,7 +57,7 @@ snippetbox clone --collection "React" --dry-run
 
 A collection clone combines the saved paths of all accessible ordinary snippets into one preview. It adds no enclosing directory. Supply a relative filename when prompted for each standalone snippet. Identical files are shared. If two incoming files disagree at the same path, clone the snippets separately. The CLI stops before writing if a collection exceeds 100 snippets, 500 entries including directories or 32 MB. Membership is read in pages and each snippet is fetched separately. There is no collection-wide revision.
 
-Small or basic terminals use numbered choices. Set `NO_COLOR=1` to disable color. Automation requires a UUID. Single-snippet tokens can only clone that snippet by UUID.
+Terminals with fewer than three rows or `TERM=dumb` use numbered choices. Set `NO_COLOR=1` to disable color. Automation requires a UUID. Single-snippet tokens can only clone that snippet by UUID.
 
 Use **Copy CLI command** on a saved ordinary snippet or copy its ID from the list. Replace the shell variables below with the ID and optional revision from inspect.
 

@@ -14,9 +14,9 @@ pub fn menus() -> bool {
     io::stdin().is_terminal()
         && io::stderr().is_terminal()
         && std::env::var("TERM").as_deref() != Ok("dumb")
-        && Term::stderr()
-            .size_checked()
-            .is_some_and(|(rows, cols)| rows >= 10 && cols >= 40)
+        // Dialoguer needs a prompt, an item and a footer. Use console's default
+        // dimensions when the terminal doesn't report a window size.
+        && Term::stderr().size().0 >= 3
 }
 
 pub fn heading(label: &str) {
@@ -30,8 +30,15 @@ pub fn success(label: &str) {
     eprintln!("{}  {label}", style("✓").for_stderr().green().bold());
 }
 
+fn theme() -> ColorfulTheme {
+    ColorfulTheme {
+        prompt_prefix: style("◆".to_owned()).for_stderr().cyan().bold(),
+        ..ColorfulTheme::default()
+    }
+}
+
 pub fn select(label: &str, options: &[&str], default: usize) -> Result<usize> {
-    Select::with_theme(&ColorfulTheme::default())
+    Select::with_theme(&theme())
         .with_prompt(label)
         .items(options)
         .default(default)
@@ -47,7 +54,7 @@ pub fn search(label: &str, options: &[String]) -> Result<usize> {
             .for_stderr()
             .dim()
     );
-    FuzzySelect::with_theme(&ColorfulTheme::default())
+    FuzzySelect::with_theme(&theme())
         .with_prompt(label)
         .items(options)
         .max_length(10)
