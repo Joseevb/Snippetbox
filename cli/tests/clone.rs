@@ -123,6 +123,10 @@ fn refuses_unsafe_or_changed_snapshots_before_writes() {
         "C:/file",
         "x/.GIT/hooks/pre-commit",
         "nul.txt",
+        "file:stream",
+        "C:relative",
+        "aux ",
+        "LPT¹.txt",
         "a\n",
         "Ａ",
         "a/b",
@@ -157,7 +161,12 @@ fn single_requires_a_filename_and_blocks_symlinks_and_sensitive_targets() {
         assert_eq!(apply(&["--file", path, "--yes"]), Some(5));
     }
     assert_eq!(fs::read_dir(other.path()).unwrap().count(), 0);
-    assert_eq!(apply(&["--file", "src/path", "--yes"]), Some(0));
+    let dest = if cfg!(windows) {
+        r"src\path"
+    } else {
+        "src/path"
+    };
+    assert_eq!(apply(&["--file", dest, "--yes"]), Some(0));
     assert_eq!(fs::read(temp.path().join("src/path")).unwrap(), b"data");
 }
 

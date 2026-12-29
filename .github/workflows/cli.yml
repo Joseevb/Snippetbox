@@ -40,8 +40,13 @@ jobs:
           export XDG_DATA_HOME="$XDG_RUNTIME_DIR/data"
           dbus-run-session -- bash -ec '
             printf test-only | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            cargo +stable test --locked --bin snippetbox native_session_round_trip -- --ignored
             timeout 60 cargo +stable test --locked --test refresh -- --ignored --test-threads=1
           '
+      - name: Save, update and revoke a disposable native login
+        if: runner.os != 'Linux'
+        timeout-minutes: 2
+        run: cargo +stable test --locked --bin snippetbox native_session_round_trip -- --ignored
       - run: cargo +stable build --release --locked
       - name: Smoke test and package
         shell: bash

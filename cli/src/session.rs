@@ -219,6 +219,29 @@ pub fn current(
 mod tests {
     use super::*;
     #[test]
+    #[ignore = "requires an unlocked disposable OS credential store"]
+    fn native_session_round_trip() {
+        let origin = Url::parse(&format!("https://{}.example.org", Uuid::new_v4())).unwrap();
+        let mut session = Session::personal(format!("sbx_{}", "a".repeat(43)));
+        session.refresh = Some(format!("sbxr_{}", "b".repeat(43)));
+        session.expires_at = Some(1234);
+        LockedStore::open(&origin).unwrap().save(&session).unwrap();
+        let store = LockedStore::open(&origin).unwrap();
+        let saved = store.read().unwrap();
+        assert_eq!(saved.login_id, session.login_id);
+        assert_eq!(saved.refresh, session.refresh);
+        assert_eq!(saved.expires_at, session.expires_at);
+        session.access = format!("sbx_{}", "c".repeat(43));
+        store.save(&session).unwrap();
+        assert_eq!(store.read().unwrap().access, session.access);
+        store.clear().unwrap();
+        assert!(matches!(
+            store.entry.get_password(),
+            Err(keyring::Error::NoEntry)
+        ));
+    }
+
+    #[test]
     fn concurrent_logins_exclude_each_other_until_drop() {
         let origin = Url::parse(&format!("https://{}.example.org", Uuid::new_v4())).unwrap();
         let first = lock_file(&origin).unwrap();

@@ -10,7 +10,7 @@ use std::{
 };
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_SHARE_READ,
+    FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
 
 pub struct Root {
@@ -18,10 +18,10 @@ pub struct Root {
     guards: Vec<File>,
 }
 
-fn open(path: &Path) -> Result<Option<File>> {
+fn open(path: &Path, share: u32) -> Result<Option<File>> {
     let file = match OpenOptions::new()
         .read(true)
-        .share_mode(FILE_SHARE_READ)
+        .share_mode(share)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)
     {
@@ -35,9 +35,11 @@ fn open(path: &Path) -> Result<Option<File>> {
     Ok(Some(file))
 }
 
+// Renames need write sharing on the parent. Keep delete sharing disabled.
 pub fn open_root(path: &Path) -> Result<Root> {
     let path = path.canonicalize()?;
-    let guard = open(&path)?.ok_or_else(|| blocked("Missing project directory"))?;
+    let guard = open(&path, FILE_SHARE_READ | FILE_SHARE_WRITE)?
+        .ok_or_else(|| blocked("Missing project directory"))?;
     Ok(Root {
         path,
         guards: vec![guard],
@@ -75,7 +77,7 @@ pub(super) fn parent<'a>(root: &Root, path: &'a str) -> Result<Option<(Root, &'a
     for part in parts {
         exact(&dir, part)?;
         dir.path.push(part);
-        let Some(file) = open(&dir.path)? else {
+        let Some(file) = open(&dir.path, FILE_SHARE_READ | FILE_SHARE_WRITE)? else {
             return Ok(None);
         };
         if !file.metadata()?.is_dir() {
@@ -88,7 +90,7 @@ pub(super) fn parent<'a>(root: &Root, path: &'a str) -> Result<Option<(Root, &'a
 }
 
 pub(super) fn state(dir: &Root, name: &str) -> Result<State> {
-    let Some(file) = open(&dir.path.join(name))? else {
+    let Some(file) = open(&dir.path.join(name), FILE_SHARE_READ)? else {
         return Ok(State::Absent);
     };
     let meta = file.metadata()?;
