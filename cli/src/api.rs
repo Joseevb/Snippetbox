@@ -25,6 +25,7 @@ pub(crate) struct Page {
 pub(crate) struct Item {
     pub(crate) id: Uuid,
     pub(crate) title: String,
+    #[serde(default)]
     pub(crate) language: String,
 }
 
@@ -208,7 +209,24 @@ impl Client {
             return Err(Error::Transport("Invalid account response".into()));
         }
         me["origin"] = self.origin.as_str().into();
-        print_metadata(&me, json);
+        if !json && std::io::stdout().is_terminal() {
+            println!(
+                "{}  {}",
+                console::style("Signed in").green().bold(),
+                self.origin
+            );
+            println!("  Account    {:?}", identity.name);
+            println!("  Access     {:?}", identity.scope);
+            if let Some(target) = identity.target {
+                println!("  Target     {target}");
+            }
+            if let Some(session) = identity.session_id {
+                println!("  Session    {session}");
+            }
+            println!("  Access token expires    {:?}", identity.expires_at);
+        } else {
+            print_metadata(&me, json);
+        }
         Ok(())
     }
     pub fn inspect(&self, id: Uuid, json: bool) -> Result<()> {
@@ -220,6 +238,12 @@ impl Client {
         }
         print_metadata(&serde_json::json!(info), json);
         Ok(())
+    }
+    pub fn collections(&self, search: Option<String>, cursor: Option<Uuid>) -> Result<Page> {
+        self.get(
+            "collections",
+            &[("q", search), ("cursor", cursor.map(|id| id.to_string()))],
+        )
     }
     pub fn page(
         &self,
@@ -248,7 +272,12 @@ impl Client {
             println!("{}", serde_json::json!(page))
         } else {
             for item in page.items {
-                println!("{}  {:?}  {:?}", item.id, item.title, item.language)
+                println!(
+                    "{}  {}  {}",
+                    console::style(item.id).dim(),
+                    console::style(format!("{:?}", item.title)).bold(),
+                    console::style(format!("{:?}", item.language)).cyan()
+                )
             }
             if let Some(cursor) = page.next_cursor {
                 eprintln!("Next page: --cursor {cursor}")

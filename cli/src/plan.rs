@@ -1,8 +1,10 @@
+use crate::ui;
 use crate::{
     Result, blocked,
     disk::{self, State},
     manifest::{self, Tree},
 };
+use console::style;
 use serde::Serialize;
 use std::{
     collections::HashSet,
@@ -11,7 +13,7 @@ use std::{
 };
 
 pub fn prompt(message: &str) -> Result<String> {
-    eprint!("{message}");
+    eprint!("{} {message}", style("?").for_stderr().cyan().bold());
     io::stderr().flush()?;
     let mut line = String::new();
     if io::stdin().read_line(&mut line)? == 0 {
@@ -83,14 +85,22 @@ impl Plan {
         if json {
             println!("{}", serde_json::json!({"plan":self.0}))
         } else {
+            ui::heading("Clone preview");
             for s in &self.0 {
                 let label = serde_json::json!(s.action);
-                eprint!("{:16} {:?}", label.as_str().unwrap_or_default(), s.path);
+                let text = style(format!("{:16}", label.as_str().unwrap_or_default())).for_stderr();
+                let action = match s.action {
+                    Action::Create | Action::Directory => text.green(),
+                    Action::Conflict | Action::Replace => text.yellow().bold(),
+                    Action::RenameLocal | Action::RenameIncoming => text.cyan(),
+                    Action::Unchanged | Action::Skip => text.dim(),
+                };
+                eprint!("  {action} {:?}", s.path);
                 if let Some(other) = &s.sibling {
                     eprint!(" -> {other:?}")
                 }
                 if s.sensitive {
-                    eprint!(" [sensitive]")
+                    eprint!(" {}", style("[sensitive]").for_stderr().red().bold())
                 }
                 eprintln!();
             }
@@ -162,6 +172,9 @@ impl Plan {
             }
             completed.push(path);
         }
+        if interactive {
+            ui::success(&format!("Applied {} changes", completed.len()));
+        }
         Ok(())
     }
 }
@@ -193,12 +206,30 @@ impl Step {
         )
     }
     fn resolve(&mut self, root: &File, reserved: &mut HashSet<String>) -> Result<()> {
-        eprintln!("Conflict: {:?}", self.path);
+        ui::heading(&format!("Conflict: {:?}", self.path));
         loop {
-            let answer = prompt(
-                "1 Replace local | 2 Skip incoming | 3 Rename incoming | 4 Rename local | d Diff | q Cancel\n> ",
-            )?;
-            self.action = match answer.as_str() {
+            let typed;
+            let answer = if ui::menus() {
+                let choice = ui::select(
+                    "How should this file be handled?",
+                    &[
+                        "View diff",
+                        "Keep local file",
+                        "Replace local file",
+                        "Rename incoming file",
+                        "Rename local file",
+                        "Cancel clone",
+                    ],
+                    0,
+                )?;
+                ["d", "2", "1", "3", "4", "q"][choice]
+            } else {
+                typed = prompt(
+                    "1 Replace local | 2 Skip incoming | 3 Rename incoming | 4 Rename local | d Diff | q Cancel\n> ",
+                )?;
+                typed.as_str()
+            };
+            self.action = match answer {
                 "1" => Action::Replace,
                 "2" => Action::Skip,
                 "3" | "4" => {
@@ -241,7 +272,15 @@ impl Step {
                     .timeout(std::time::Duration::from_secs(1))
                     .diff_lines(old, new);
                 for line in diff.unified_diff().to_string().lines().take(400) {
-                    eprintln!("{}", line.escape_debug())
+                    let text = style(line.escape_debug()).for_stderr();
+                    eprintln!(
+                        "{}",
+                        match line.as_bytes().first() {
+                            Some(b'+') => text.green(),
+                            Some(b'-') => text.red(),
+                            _ => text.dim(),
+                        }
+                    )
                 }
             } else {
                 eprintln!("Local file is not UTF-8.")

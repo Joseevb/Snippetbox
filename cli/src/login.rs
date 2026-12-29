@@ -82,7 +82,8 @@ fn browser(origin: &Url, http: &blocking::Client, device: Option<&str>) -> Resul
         .authorize_url(CsrfToken::new_random)
         .set_pkce_challenge(challenge)
         .url();
-    eprintln!("Approve access in your browser on this machine:\n{url}");
+    crate::ui::heading("Approve access in your browser on this machine");
+    eprintln!("{url}");
     if let Ok(mut child) = Command::new("/usr/bin/xdg-open")
         .arg(url.as_str())
         .current_dir("/")
@@ -144,7 +145,7 @@ pub fn login(args: &Args, interactive: bool, device: Option<&str>) -> Result<()>
         }
         return Err(error);
     }
-    eprintln!("Saved in Secret Service for {origin}");
+    crate::ui::success(&format!("Saved in Secret Service for {origin}"));
     Ok(())
 }
 pub fn logout(args: &Args, interactive: bool) -> Result<()> {
@@ -162,7 +163,7 @@ pub fn logout(args: &Args, interactive: bool) -> Result<()> {
     let result = client.revoke();
     store.clear()?;
     result?;
-    eprintln!("Logged out of {origin}");
+    crate::ui::success(&format!("Logged out of {origin}"));
     Ok(())
 }
 #[cfg(test)]

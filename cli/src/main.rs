@@ -4,12 +4,14 @@ compile_error!("The safe file installer currently requires Linux.");
 
 mod api;
 mod args;
+mod collection;
 mod disk;
 mod login;
 mod manifest;
 mod plan;
 mod select;
 mod session;
+mod ui;
 
 use args::{Args, Command};
 use clap::Parser;
@@ -45,15 +47,30 @@ fn run(args: Args) -> Result<()> {
         Command::Inspect { id } => api.inspect(id, args.json),
         Command::Clone {
             snippet,
+            collection,
             file,
             revision,
             yes,
             dry_run,
         } => {
-            let id = select::resolve(&api, snippet.as_deref(), interactive)?;
             let root = std::fs::File::open(".")?;
-            let snapshot = api.download(id, revision.as_deref())?;
-            let entries = snapshot.validate(id, revision.as_deref(), file, interactive)?;
+            let group = collection
+                || (interactive
+                    && snippet.is_none()
+                    && file.is_none()
+                    && revision.is_none()
+                    && select::collection_mode()?);
+            let id = select::resolve(&api, snippet.as_deref(), interactive, group)?;
+            let entries = if group {
+                collection::download(&api, id, interactive)?
+            } else {
+                api.download(id, revision.as_deref())?.validate(
+                    id,
+                    revision.as_deref(),
+                    file,
+                    interactive,
+                )?
+            };
             let mut plan = plan::Plan::scan(&root, entries)?;
             plan.execute(&root, interactive, yes, dry_run, args.json)
         }
@@ -61,6 +78,7 @@ fn run(args: Args) -> Result<()> {
 }
 
 fn main() -> ExitCode {
+    ui::init();
     let args = Args::parse();
     let machine = args.json;
     match run(args) {
@@ -71,7 +89,10 @@ fn main() -> ExitCode {
             if machine {
                 eprintln!("{}", json!({"error":message,"code":code}));
             } else {
-                eprintln!("snippetbox: {message}");
+                eprintln!(
+                    "{} {message}",
+                    console::style("snippetbox:").for_stderr().red().bold()
+                );
             }
             ExitCode::from(code)
         }

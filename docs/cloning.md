@@ -46,7 +46,18 @@ Import guest snippets into an account before cloning. Vault secrets are always e
 
 ## Clone
 
-Run `snippetbox clone` to browse or `snippetbox clone "Form"` to search by title. A unique search result opens directly. For multiple matches, select a number, use `n` for the next page or `q` to cancel. Automation and single-snippet tokens require the UUID.
+Run `snippetbox clone` to choose between snippets and collections. Use the arrow keys to move, type to filter the current page, press Enter to select or Esc to cancel. Choose **Next page** to browse further. Supply a title to search the whole library. A unique match opens directly.
+
+```sh
+snippetbox clone
+snippetbox clone "Form"
+snippetbox clone --collection
+snippetbox clone --collection "React" --dry-run
+```
+
+A collection clone combines the saved paths of all accessible ordinary snippets into one preview. It adds no enclosing directory. Supply a relative filename when prompted for each standalone snippet. Identical files are shared. If two incoming files disagree at the same path, clone the snippets separately. The CLI stops before writing if a collection exceeds 100 snippets, 500 entries including directories or 32 MB. Membership is read in pages and each snippet is fetched separately. There is no collection-wide revision.
+
+Small or basic terminals use numbered choices. Set `NO_COLOR=1` to disable color. Automation requires a UUID. Single-snippet tokens can only clone that snippet by UUID.
 
 Use **Copy CLI command** on a saved ordinary snippet or copy its ID from the list. Replace the shell variables below with the ID and optional revision from inspect.
 
@@ -57,7 +68,7 @@ snippetbox clone "$ID"
 snippetbox clone "$SINGLE_ID" --file src/hooks/useDebounce.ts
 ```
 
-Review the plan before confirming. Use `d` for a local diff, `1` to replace, `2` to skip, `3` to rename the incoming file, `4` to rename the local file or `q` to cancel. Renames stay in the same folder and imports remain unchanged. Identical files require no writes. Renames and skips can prompt again on the next clone.
+Review the plan before confirming. Use the conflict menu to compare, replace, skip or rename files. In the numbered fallback, use `d` for a local diff, `1` to replace, `2` to skip, `3` to rename the incoming file, `4` to rename the local file or `q` to cancel. Renames stay in the same folder and imports remain unchanged. Identical files require no writes. Renames and skips can prompt again on the next clone.
 
 For automation, supply a token and a revision. Only the current revision is available.
 

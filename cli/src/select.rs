@@ -3,37 +3,63 @@ use crate::{
     api::{Client, Page},
     blocked,
     plan::prompt,
+    ui,
 };
 use uuid::Uuid;
 
-pub fn resolve(api: &Client, snippet: Option<&str>, interactive: bool) -> Result<Uuid> {
+pub fn collection_mode() -> Result<bool> {
+    if ui::menus() {
+        return Ok(ui::select(
+            "What would you like to clone?",
+            &["Snippet", "Collection"],
+            0,
+        )? == 1);
+    }
+    loop {
+        match prompt("Clone [1] snippet or [2] collection? [1/q] ")?.as_str() {
+            "" | "1" => return Ok(false),
+            "2" => return Ok(true),
+            "q" => return Err(blocked("Cancelled")),
+            _ => continue,
+        }
+    }
+}
+
+pub fn resolve(
+    api: &Client,
+    snippet: Option<&str>,
+    interactive: bool,
+    collection: bool,
+) -> Result<Uuid> {
     let query = snippet.map(str::trim).filter(|s| !s.is_empty());
     if let Some(id) = query.and_then(|s| Uuid::parse_str(s).ok()) {
         return Ok(id);
     }
     if !interactive {
-        return Err(Error::Usage(
-            "Non-interactive clone requires a snippet UUID".into(),
-        ));
+        return Err(Error::Usage("Non-interactive clone requires a UUID".into()));
     }
-    choose(
-        query.is_some(),
-        |cursor| api.page(query.map(str::to_owned), None, cursor),
-        prompt,
-    )
+    let fetch = |cursor| {
+        if collection {
+            api.collections(query.map(str::to_owned), cursor)
+        } else {
+            api.page(query.map(str::to_owned), None, cursor)
+        }
+    };
+    let label = if collection { "Collection" } else { "Snippet" };
+    choose(query.is_some(), fetch, |page| pick(page, label))
 }
 
 fn choose(
     searching: bool,
     mut fetch: impl FnMut(Option<Uuid>) -> Result<Page>,
-    mut ask: impl FnMut(&str) -> Result<String>,
+    mut pick_page: impl FnMut(&Page) -> Result<Option<Uuid>>,
 ) -> Result<Uuid> {
     let mut cursor = None;
     loop {
         let page = fetch(cursor)?;
         if page.items.is_empty() {
             return Err(Error::Unavailable(
-                "No matching snippets. Check the title or use a snippet UUID.".into(),
+                "No matches. Check the title or use a UUID.".into(),
             ));
         }
         if searching
@@ -41,42 +67,65 @@ fn choose(
             && page.next_cursor.is_none()
             && let [item] = page.items.as_slice()
         {
-            eprintln!("Selected {:?} ({:?})", item.title, item.language);
+            ui::success(&format!("Selected {:?}", item.title));
             return Ok(item.id);
         }
-        for (index, item) in page.items.iter().enumerate() {
-            eprintln!(
-                "  {}. {:?}  {:?}  {}",
-                index + 1,
-                item.title,
-                item.language,
-                item.id
-            );
+        if let Some(id) = pick_page(&page)? {
+            return Ok(id);
         }
-        let message = if page.next_cursor.is_some() {
-            "Select a snippet by number, n for next page or q to cancel: "
-        } else {
-            "Select a snippet by number or q to cancel: "
-        };
-        loop {
-            let input = ask(message)?;
-            match input.trim() {
-                "q" => return Err(blocked("Cancelled")),
-                "n" if page.next_cursor.is_some() => {
-                    cursor = page.next_cursor;
-                    break;
+        cursor = page.next_cursor;
+    }
+}
+
+fn pick(page: &Page, label: &str) -> Result<Option<Uuid>> {
+    let labels: Vec<_> = page
+        .items
+        .iter()
+        .map(|item| {
+            let language = if item.language.is_empty() {
+                String::new()
+            } else {
+                format!(" · {:?}", item.language)
+            };
+            format!("{:?}{language} · {}", item.title, &item.id.to_string()[..8])
+        })
+        .collect();
+    if ui::menus() {
+        let mut options = labels;
+        if page.next_cursor.is_some() {
+            options.push("Next page →".into());
+        }
+        let n = ui::search(label, &options)?;
+        return Ok(page.items.get(n).map(|item| item.id));
+    }
+    for (i, text) in labels.iter().enumerate() {
+        eprintln!("  {}. {text}", i + 1);
+    }
+    numbered(page, prompt)
+}
+fn numbered(page: &Page, mut ask: impl FnMut(&str) -> Result<String>) -> Result<Option<Uuid>> {
+    let message = if page.next_cursor.is_some() {
+        "Select an item by number, n for next page or q to cancel: "
+    } else {
+        "Select an item by number or q to cancel: "
+    };
+    loop {
+        let input = ask(message)?;
+        match input.trim() {
+            "q" => return Err(blocked("Cancelled")),
+            "n" if page.next_cursor.is_some() => {
+                return Ok(None);
+            }
+            number => {
+                if let Some(item) = number
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|n| n.checked_sub(1))
+                    .and_then(|i| page.items.get(i))
+                {
+                    return Ok(Some(item.id));
                 }
-                number => {
-                    if let Some(item) = number
-                        .parse::<usize>()
-                        .ok()
-                        .and_then(|n| n.checked_sub(1))
-                        .and_then(|i| page.items.get(i))
-                    {
-                        return Ok(item.id);
-                    }
-                    eprintln!("Enter a number from 1 to {}.", page.items.len());
-                }
+                eprintln!("Enter a number from 1 to {}.", page.items.len());
             }
         }
     }
@@ -109,7 +158,11 @@ mod tests {
             id
         );
         assert!(matches!(
-            choose(false, |_| Ok(page(&[id], None)), |_| Ok("q".into())),
+            choose(
+                false,
+                |_| Ok(page(&[id], None)),
+                |p| numbered(p, |_| Ok("q".into()))
+            ),
             Err(Error::Blocked(_))
         ));
         assert!(matches!(
@@ -131,7 +184,7 @@ mod tests {
                     Ok(page(&[b, c], None))
                 }
             },
-            |_| Ok(inputs.next().unwrap().into()),
+            |p| numbered(p, |_| Ok(inputs.next().unwrap().into())),
         )
         .unwrap();
         assert_eq!(selected, c);

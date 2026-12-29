@@ -48,6 +48,9 @@ pub enum Command {
     Clone {
         /// Snippet UUID or title search. Omit to browse. Automation requires a UUID.
         snippet: Option<String>,
+        /// Clone a collection by title or UUID, or browse collections.
+        #[arg(long, short='c', conflicts_with_all=["file","revision"])]
+        collection: bool,
         /// Required for single snippets without a stored path.
         #[arg(long)]
         file: Option<String>,

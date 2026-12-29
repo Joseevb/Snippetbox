@@ -137,28 +137,32 @@ impl Manifest {
                 return Err(blocked("Duplicate path or excessive content"));
             }
         }
-        let mut names = HashMap::new();
-        for path in tree.keys().cloned().collect::<Vec<_>>() {
-            let mut p = path.as_str();
-            loop {
-                if names
-                    .insert(fold(p), p.to_owned())
-                    .is_some_and(|old| old != p)
-                {
-                    return Err(blocked("Case or Unicode path collision"));
-                }
-                let Some((parent, _)) = p.rsplit_once('/') else {
-                    break;
-                };
-                if tree.entry(parent.to_owned()).or_default().is_some() {
-                    return Err(blocked("File used as a directory"));
-                }
-                p = parent;
-            }
-        }
-        if tree.len() > 500 {
-            return Err(blocked("Too many entries including implied directories"));
-        }
-        Ok(tree)
+        validate_tree(tree)
     }
+}
+
+pub fn validate_tree(mut tree: Tree) -> Result<Tree> {
+    let mut names = HashMap::new();
+    for path in tree.keys().cloned().collect::<Vec<_>>() {
+        let mut p = path.as_str();
+        loop {
+            if names
+                .insert(fold(p), p.to_owned())
+                .is_some_and(|old| old != p)
+            {
+                return Err(blocked("Case or Unicode path collision"));
+            }
+            let Some((parent, _)) = p.rsplit_once('/') else {
+                break;
+            };
+            if tree.entry(parent.to_owned()).or_default().is_some() {
+                return Err(blocked("File used as a directory"));
+            }
+            p = parent;
+        }
+    }
+    if tree.len() > 500 {
+        return Err(blocked("Too many entries including implied directories"));
+    }
+    Ok(tree)
 }
