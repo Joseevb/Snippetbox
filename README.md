@@ -18,11 +18,11 @@ cd Snippetbox
 vp install --frozen-lockfile
 ```
 
-Create a development [Turso Cloud](https://docs.turso.tech/turso-cloud) libSQL database and generate a database token. Put the URL and token in `.env.local` in the project root. Generate a fresh value with `openssl rand -hex 32` and paste it after `BETTER_AUTH_SECRET=`.
+Create `.env.local` in the project root. Local SQLite uses the same libSQL driver as Turso Cloud and needs no database token. Generate a fresh value with `openssl rand -hex 32` and paste it after `BETTER_AUTH_SECRET=`.
 
 ```dotenv
-TURSO_DATABASE_URL=libsql://your-database.turso.io
-TURSO_AUTH_TOKEN=
+TURSO_DATABASE_URL=file:./local.db
+SNIPPETBOX_URL=http://localhost:3000
 BETTER_AUTH_URL=http://localhost:3000
 BETTER_AUTH_SECRET=
 ```

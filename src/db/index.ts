@@ -2,6 +2,8 @@ import { drizzle } from 'drizzle-orm/libsql';
 
 import { env } from '#/env.ts';
 
+import { databaseCredentials } from './credentials';
+
 export const db = drizzle({
-  connection: { url: env.TURSO_DATABASE_URL, authToken: env.TURSO_AUTH_TOKEN },
+  connection: databaseCredentials(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN),
 });
