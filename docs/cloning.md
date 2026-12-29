@@ -46,7 +46,7 @@ Import guest snippets into an account before cloning. Vault secrets are always e
 
 ## Clone
 
-Run `snippetbox clone` to choose between snippets and collections. Use the arrow keys to move, type to filter the current page, press Enter to select or Esc to cancel. Choose **Next page** to browse further. Supply a title to search the whole library. A unique match opens directly.
+Run `snippetbox clone` to choose between snippets and collections. Use ↑/↓ or `j`/`k` in the clone and conflict menus. Enter selects and `q` cancels. Searchable pickers start in insert mode so you can type to filter the current page. Press Esc for Vim mode, then use `j`/`k` to move down/up, `h`/`l` to move the search cursor, `i` to resume typing or `q` to cancel. Arrow keys and Enter work in either mode. Choose **Next page** to browse further. Supply a title to search the whole library. A unique match opens directly.
 
 ```sh
 snippetbox clone

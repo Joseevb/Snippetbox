@@ -38,6 +38,12 @@ fn theme() -> ColorfulTheme {
 }
 
 pub fn select(label: &str, options: &[&str], default: usize) -> Result<usize> {
+    eprintln!(
+        "{}",
+        style("↑↓ or j/k move · Enter select · q cancel")
+            .for_stderr()
+            .dim()
+    );
     Select::with_theme(&theme())
         .with_prompt(label)
         .items(options)
@@ -50,13 +56,17 @@ pub fn select(label: &str, options: &[&str], default: usize) -> Result<usize> {
 pub fn search(label: &str, options: &[String]) -> Result<usize> {
     eprintln!(
         "{}",
-        style("Type to filter · ↑↓ move · Enter select · Esc cancel")
-            .for_stderr()
-            .dim()
+        style(
+            "Type to filter · ↑↓ move · Enter select · Esc for Vim (j/k move · i edit · q cancel)"
+        )
+        .for_stderr()
+        .dim()
     );
     FuzzySelect::with_theme(&theme())
         .with_prompt(label)
         .items(options)
+        .default(0)
+        .vim_mode(true)
         .max_length(10)
         .interact_opt()
         .map_err(|e| blocked(e.to_string()))?
