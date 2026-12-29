@@ -1,3 +1,4 @@
+#![cfg(target_os = "linux")]
 //! Run only under an isolated Secret Service (see the Linux CI job).
 use serde_json::{Value, json};
 use std::{

@@ -8,7 +8,6 @@ use console::style;
 use serde::Serialize;
 use std::{
     collections::HashSet,
-    fs::File,
     io::{self, Write},
 };
 
@@ -47,7 +46,7 @@ struct Step {
 }
 pub struct Plan(Vec<Step>);
 impl Plan {
-    pub fn scan(root: &File, tree: Tree) -> Result<Self> {
+    pub fn scan(root: &disk::Root, tree: Tree) -> Result<Self> {
         let mut steps = Vec::new();
         let mut bytes = 0;
         for (path, content) in tree {
@@ -108,7 +107,7 @@ impl Plan {
     }
     pub fn execute(
         &mut self,
-        root: &File,
+        root: &disk::Root,
         interactive: bool,
         yes: bool,
         dry: bool,
@@ -186,7 +185,7 @@ impl Step {
             &self.path
         }
     }
-    fn apply(&self, root: &File) -> Result<()> {
+    fn apply(&self, root: &disk::Root) -> Result<()> {
         let expected = if self.action == Action::RenameIncoming {
             &State::Absent
         } else {
@@ -205,7 +204,7 @@ impl Step {
             keep,
         )
     }
-    fn resolve(&mut self, root: &File, reserved: &mut HashSet<String>) -> Result<()> {
+    fn resolve(&mut self, root: &disk::Root, reserved: &mut HashSet<String>) -> Result<()> {
         ui::heading(&format!("Conflict: {:?}", self.path));
         loop {
             let typed;

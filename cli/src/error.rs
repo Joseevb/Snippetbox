@@ -43,6 +43,7 @@ impl From<io::Error> for Error {
         Self::Io(err)
     }
 }
+#[cfg(unix)]
 impl From<rustix::io::Errno> for Error {
     fn from(err: rustix::io::Errno) -> Self {
         blocked(err.to_string())

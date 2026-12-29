@@ -8,7 +8,6 @@ use reqwest::{Url, blocking};
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
     net::TcpListener,
-    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 
@@ -68,6 +67,26 @@ fn wait(listener: TcpListener, state: &str, deadline: Instant) -> Result<Authori
     }
     Err(Error::Auth("Login timed out".into()))
 }
+#[cfg(unix)]
+fn launch_browser(url: &Url) {
+    use std::process::{Command, Stdio};
+    #[cfg(target_os = "macos")]
+    let opener = "/usr/bin/open";
+    #[cfg(not(target_os = "macos"))]
+    let opener = "/usr/bin/xdg-open";
+    if let Ok(mut child) = Command::new(opener)
+        .arg(url.as_str())
+        .current_dir("/")
+        .env_remove("SNIPPETBOX_TOKEN")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        std::thread::spawn(move || child.wait());
+    }
+}
+
 fn browser(origin: &Url, http: &blocking::Client, device: Option<&str>) -> Result<Session> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let redirect = format!("http://{}/callback", listener.local_addr()?);
@@ -84,17 +103,10 @@ fn browser(origin: &Url, http: &blocking::Client, device: Option<&str>) -> Resul
         .url();
     crate::ui::heading("Approve access in your browser on this machine");
     eprintln!("{url}");
-    if let Ok(mut child) = Command::new("/usr/bin/xdg-open")
-        .arg(url.as_str())
-        .current_dir("/")
-        .env_remove("SNIPPETBOX_TOKEN")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    {
-        std::thread::spawn(move || child.wait());
-    }
+    #[cfg(windows)]
+    let _ = webbrowser::open(url.as_str());
+    #[cfg(unix)]
+    launch_browser(&url);
     let code = wait(
         listener,
         state.secret(),
@@ -145,7 +157,9 @@ pub fn login(args: &Args, interactive: bool, device: Option<&str>) -> Result<()>
         }
         return Err(error);
     }
-    crate::ui::success(&format!("Saved in Secret Service for {origin}"));
+    crate::ui::success(&format!(
+        "Saved in the system credential store for {origin}"
+    ));
     Ok(())
 }
 pub fn logout(args: &Args, interactive: bool) -> Result<()> {
