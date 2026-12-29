@@ -8,6 +8,7 @@ mod disk;
 mod login;
 mod manifest;
 mod plan;
+mod select;
 mod session;
 
 use args::{Args, Command};
@@ -43,12 +44,13 @@ fn run(args: Args) -> Result<()> {
         } => api.list(search, collection_id, cursor, args.json),
         Command::Inspect { id } => api.inspect(id, args.json),
         Command::Clone {
-            id,
+            snippet,
             file,
             revision,
             yes,
             dry_run,
         } => {
+            let id = select::resolve(&api, snippet.as_deref(), interactive)?;
             let root = std::fs::File::open(".")?;
             let snapshot = api.download(id, revision.as_deref())?;
             let entries = snapshot.validate(id, revision.as_deref(), file, interactive)?;

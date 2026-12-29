@@ -17,15 +17,15 @@ pub struct Client {
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Page {
-    items: Vec<Item>,
-    next_cursor: Option<Uuid>,
+pub(crate) struct Page {
+    pub(crate) items: Vec<Item>,
+    pub(crate) next_cursor: Option<Uuid>,
 }
 #[derive(Deserialize, Serialize)]
-struct Item {
-    id: Uuid,
-    title: String,
-    language: String,
+pub(crate) struct Item {
+    pub(crate) id: Uuid,
+    pub(crate) title: String,
+    pub(crate) language: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -221,6 +221,21 @@ impl Client {
         print_metadata(&serde_json::json!(info), json);
         Ok(())
     }
+    pub fn page(
+        &self,
+        search: Option<String>,
+        collection: Option<Uuid>,
+        cursor: Option<Uuid>,
+    ) -> Result<Page> {
+        self.get(
+            "snippets",
+            &[
+                ("q", search),
+                ("collectionId", collection.map(|v| v.to_string())),
+                ("cursor", cursor.map(|v| v.to_string())),
+            ],
+        )
+    }
     pub fn list(
         &self,
         search: Option<String>,
@@ -228,14 +243,7 @@ impl Client {
         cursor: Option<Uuid>,
         json: bool,
     ) -> Result<()> {
-        let page = self.get::<Page>(
-            "snippets",
-            &[
-                ("q", search),
-                ("collectionId", collection.map(|v| v.to_string())),
-                ("cursor", cursor.map(|v| v.to_string())),
-            ],
-        )?;
+        let page = self.page(search, collection, cursor)?;
         if json {
             println!("{}", serde_json::json!(page))
         } else {

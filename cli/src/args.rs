@@ -46,7 +46,8 @@ pub enum Command {
     Inspect { id: Uuid },
     /// Preview or install the complete saved tree.
     Clone {
-        id: Uuid,
+        /// Snippet UUID or title search. Omit to browse. Automation requires a UUID.
+        snippet: Option<String>,
         /// Required for single snippets without a stored path.
         #[arg(long)]
         file: Option<String>,

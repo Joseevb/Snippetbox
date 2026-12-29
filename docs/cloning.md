@@ -2,6 +2,10 @@
 
 Run `snippetbox` in the directory where you want the saved paths to begin. Saving `src/components/form/index.ts` creates that exact path. Saving `form/index.ts` creates only `form/index.ts`. There is no init step, project config, dependency installation or code execution.
 
+## Local development
+
+Set `SNIPPETBOX_URL=http://localhost:3000` in the repository's `.env.local`, or omit it to use `BETTER_AUTH_URL`. Start the [local app](../README.md#run-locally), then run `vp run cli auth login` and `vp run cli list` in a second terminal. The development launcher uses Cargo and the Linux prerequisites below. From a scratch directory, run `node /absolute/path/to/Snippetbox/scripts/cli.mjs clone <id>` to clone there. The installed binary ignores project env files.
+
 ## Install on Linux
 
 Build from a checkout with current stable Rust, a C toolchain, pkg-config and D-Bus development headers (`libdbus-1-dev` on Ubuntu). Browser login uses `xdg-open` and an unlocked Secret Service keyring. A headless token works without either service.
@@ -23,7 +27,7 @@ snippetbox auth status
 snippetbox list --search Form
 ```
 
-Approve in the browser on the same machine within three minutes. If signed out, sign in in a new tab and return to the approval page. Check the email before approving. Browser login covers ordinary snippets. Use `snippetbox auth login --device-name "Work laptop"` to label the session. By default the CLI sends no hostname.
+Approve in the browser on the same machine within three minutes. Sign in or create an account in the same tab. You’ll return to the approval page automatically. Check the email before approving. Browser login covers ordinary snippets. Use `snippetbox auth login --device-name "Work laptop"` to label the session. By default the CLI sends no hostname.
 
 Secret Service stores one active login per server origin. The CLI renews one-hour access credentials on demand within a minute of expiry. Sign in again after 30 days without renewal or 90 days total. Existing logins created before this upgrade require one new browser login for automatic renewal.
 
@@ -41,6 +45,8 @@ For SSH or CI, choose **Account → CLI access → Manage CLI access** after a r
 Import guest snippets into an account before cloning. Vault secrets are always excluded.
 
 ## Clone
+
+Run `snippetbox clone` to browse or `snippetbox clone "Form"` to search by title. A unique search result opens directly. For multiple matches, select a number, use `n` for the next page or `q` to cancel. Automation and single-snippet tokens require the UUID.
 
 Use **Copy CLI command** on a saved ordinary snippet or copy its ID from the list. Replace the shell variables below with the ID and optional revision from inspect.
 
