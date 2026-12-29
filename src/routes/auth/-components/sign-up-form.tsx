@@ -73,6 +73,7 @@ export function SignUpForm() {
   return (
     <form.AppForm>
       <form
+        method="post"
         className="grid gap-5"
         onSubmit={(event) => {
           event.preventDefault();
