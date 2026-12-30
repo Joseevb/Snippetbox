@@ -10,11 +10,11 @@ Set `SNIPPETBOX_URL=http://localhost:3000` in the repository's `.env.local`, or 
 
 Use [stable Rust](https://rustup.rs/) 1.89 or newer. Install the build tools for your platform and run the commands below from the repository root. The CLI runs independently of Node and Bun once installed.
 
-| Platform                     | Build prerequisites                                                                              | Browser login and saved credentials                   |
-| ---------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| Linux x64                    | C toolchain, pkg-config and D-Bus development headers (`libdbus-1-dev` on Ubuntu)                | `xdg-open` and an unlocked Secret Service keyring     |
-| macOS Intel or Apple Silicon | Xcode Command Line Tools (`xcode-select --install`)                                              | The default browser via `open` and the login Keychain |
-| Windows x64                  | Rust MSVC toolchain, Visual Studio Build Tools with Desktop development with C++ and Windows SDK | Default browser and Windows Credential Manager        |
+| Platform            | Build prerequisites                                                                              | Browser login and saved credentials                   |
+| ------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Linux x64           | C toolchain, pkg-config and D-Bus development headers (`libdbus-1-dev` on Ubuntu)                | `xdg-open` and an unlocked Secret Service keyring     |
+| macOS Apple Silicon | Xcode Command Line Tools (`xcode-select --install`)                                              | The default browser via `open` and the login Keychain |
+| Windows x64         | Rust MSVC toolchain, Visual Studio Build Tools with Desktop development with C++ and Windows SDK | Default browser and Windows Credential Manager        |
 
 ```sh
 cargo install --locked --path cli
