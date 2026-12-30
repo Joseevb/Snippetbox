@@ -6,12 +6,12 @@ use oauth2::{
     basic::{BasicClient, BasicTokenResponse},
 };
 use reqwest::{Url, blocking};
-use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::{
     fs::{DirBuilder, File, OpenOptions},
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::PathBuf,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -84,32 +84,69 @@ impl Session {
     }
 }
 
+// Keep the Linux lock location stable across upgrades and shell environments.
+fn lock_file(origin: &Url) -> Result<File> {
+    #[cfg(unix)]
+    let (base, relative) = ("HOME", ".cache/snippetbox/locks");
+    #[cfg(windows)]
+    let (base, relative) = ("LOCALAPPDATA", "Snippetbox/locks");
+    let dir = std::env::var_os(base)
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .ok_or_else(storage_error)?
+        .join(relative);
+    let mut builder = DirBuilder::new();
+    let mut options = OpenOptions::new();
+    #[cfg(unix)]
+    {
+        builder.mode(0o700);
+        options
+            .mode(0o600)
+            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        };
+        options
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE);
+    }
+    builder.recursive(true).create(dir.as_path())?;
+    let name = format!("{:x}.lock", Sha256::digest(origin.as_str()));
+    let file = options
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join(name))?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if file.metadata()?.file_attributes()
+            & windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT
+            != 0
+        {
+            return Err(storage_error());
+        }
+    }
+    Ok(file)
+}
+
 pub struct LockedStore {
     _guard: File,
     entry: keyring::Entry,
 }
 impl LockedStore {
     pub fn open(origin: &Url) -> Result<Self> {
-        // Use one stable path across shells even if XDG_RUNTIME_DIR differs.
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .ok_or_else(storage_error)?;
-        let dir = home.join(".cache/snippetbox/locks");
-        DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
-        let name = format!("{:x}.lock", Sha256::digest(origin.as_str()));
-        let file = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
-            .open(dir.join(name))?;
+        let file = lock_file(origin)?;
         let deadline = Instant::now() + Duration::from_secs(40);
         loop {
-            match flock(&file, FlockOperation::NonBlockingLockExclusive) {
+            match file.try_lock() {
                 Ok(()) => break,
-                Err(rustix::io::Errno::WOULDBLOCK) if Instant::now() < deadline => {
+                Err(std::fs::TryLockError::WouldBlock) if Instant::now() < deadline => {
                     std::thread::sleep(Duration::from_millis(50))
                 }
                 Err(_) => {
@@ -176,4 +213,45 @@ pub fn current(
         return Err(error);
     }
     Ok(next)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    #[ignore = "requires an unlocked disposable OS credential store"]
+    fn native_session_round_trip() {
+        let origin = Url::parse(&format!("https://{}.example.org", Uuid::new_v4())).unwrap();
+        let mut session = Session::personal(format!("sbx_{}", "a".repeat(43)));
+        session.refresh = Some(format!("sbxr_{}", "b".repeat(43)));
+        session.expires_at = Some(1234);
+        LockedStore::open(&origin).unwrap().save(&session).unwrap();
+        let store = LockedStore::open(&origin).unwrap();
+        let saved = store.read().unwrap();
+        assert_eq!(saved.login_id, session.login_id);
+        assert_eq!(saved.refresh, session.refresh);
+        assert_eq!(saved.expires_at, session.expires_at);
+        session.access = format!("sbx_{}", "c".repeat(43));
+        store.save(&session).unwrap();
+        assert_eq!(store.read().unwrap().access, session.access);
+        store.clear().unwrap();
+        assert!(matches!(
+            store.entry.get_password(),
+            Err(keyring::Error::NoEntry)
+        ));
+    }
+
+    #[test]
+    fn concurrent_logins_exclude_each_other_until_drop() {
+        let origin = Url::parse(&format!("https://{}.example.org", Uuid::new_v4())).unwrap();
+        let first = lock_file(&origin).unwrap();
+        let second = lock_file(&origin).unwrap();
+        first.try_lock().unwrap();
+        assert!(matches!(
+            second.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        drop(first);
+        second.try_lock().unwrap();
+    }
 }

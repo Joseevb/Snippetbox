@@ -6,26 +6,62 @@ on:
 permissions:
   contents: read
 jobs:
-  linux:
-    runs-on: ubuntu-latest
+  native:
+    name: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-latest
+          - platform: macos-arm64
+            runner: macos-latest
+          - platform: windows-x64
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     defaults:
       run:
         working-directory: cli
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config dbus-daemon gnome-keyring
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config dbus-daemon gnome-keyring
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
       - run: cargo +stable fmt --check
       - run: cargo +stable clippy --locked --all-targets -- -D warnings
       - run: cargo +stable test --locked
       - name: Race two CLI processes with a disposable Secret Service
+        if: runner.os == 'Linux'
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           export XDG_DATA_HOME="$XDG_RUNTIME_DIR/data"
           dbus-run-session -- bash -ec '
             printf test-only | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            cargo +stable test --locked --bin snippetbox native_session_round_trip -- --ignored
             timeout 60 cargo +stable test --locked --test refresh -- --ignored --test-threads=1
           '
+      - name: Save, update and revoke a disposable native login
+        if: runner.os != 'Linux'
+        timeout-minutes: 2
+        run: cargo +stable test --locked --bin snippetbox native_session_round_trip -- --ignored
       - run: cargo +stable build --release --locked
-      - run: sha256sum target/release/snippetbox
+      - name: Smoke test and package
+        shell: bash
+        run: |
+          binary=snippetbox
+          if [[ "$RUNNER_OS" == Windows ]]; then binary=snippetbox.exe; fi
+          "target/release/$binary" --version
+          mkdir dist
+          cp "target/release/$binary" dist/
+          cd dist
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            shasum -a 256 "$binary" > SHA256SUMS
+          else
+            sha256sum "$binary" > SHA256SUMS
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: snippetbox-${{ matrix.platform }}
+          path: cli/dist/
+          if-no-files-found: error

@@ -112,6 +112,9 @@ impl Manifest {
                     None if interactive => prompt("Relative filename: ")?,
                     None => return Err(Error::Usage("Single snippet requires --file".into())),
                 };
+                // Only user-entered single-file destinations accept Windows separators.
+                #[cfg(windows)]
+                let path = path.replace('\\', "/");
                 vec![Entry {
                     path,
                     content: code.into(),

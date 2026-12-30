@@ -1,6 +1,4 @@
 #![forbid(unsafe_code)]
-#[cfg(not(target_os = "linux"))]
-compile_error!("The safe file installer currently requires Linux.");
 
 mod api;
 mod args;
@@ -53,7 +51,7 @@ fn run(args: Args) -> Result<()> {
             yes,
             dry_run,
         } => {
-            let root = std::fs::File::open(".")?;
+            let root = disk::open_root(std::path::Path::new("."))?;
             let group = collection
                 || (interactive
                     && snippet.is_none()

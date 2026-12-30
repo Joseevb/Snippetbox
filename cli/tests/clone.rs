@@ -3,7 +3,6 @@ use std::{
     fs,
     io::{BufRead, BufReader, Write},
     net::TcpListener,
-    os::unix::fs::symlink,
     path::Path,
     process::{Command, Output, Stdio},
     thread,
@@ -124,6 +123,10 @@ fn refuses_unsafe_or_changed_snapshots_before_writes() {
         "C:/file",
         "x/.GIT/hooks/pre-commit",
         "nul.txt",
+        "file:stream",
+        "C:relative",
+        "aux ",
+        "LPT¹.txt",
         "a\n",
         "Ａ",
         "a/b",
@@ -148,17 +151,26 @@ fn single_requires_a_filename_and_blocks_symlinks_and_sensitive_targets() {
     let temp = tempdir().unwrap();
     let other = tempdir().unwrap();
     let single=json!({"id":ID,"revision":"r","schemaVersion":1,"kind":"single","code":"data","language":"text"}).to_string();
-    symlink(other.path(), temp.path().join("link")).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(other.path(), temp.path().join("link")).unwrap();
+    #[cfg(windows)]
+    junction::create(other.path(), temp.path().join("link")).unwrap();
     let apply = |args: &[&str]| run(temp.path(), &single, args, None).status.code();
     assert_eq!(apply(&["--yes"]), Some(2));
     for path in ["link/file", ".env", ".github/workflows/test.yml"] {
         assert_eq!(apply(&["--file", path, "--yes"]), Some(5));
     }
     assert_eq!(fs::read_dir(other.path()).unwrap().count(), 0);
-    assert_eq!(apply(&["--file", "src/path", "--yes"]), Some(0));
+    let dest = if cfg!(windows) {
+        r"src\path"
+    } else {
+        "src/path"
+    };
+    assert_eq!(apply(&["--file", dest, "--yes"]), Some(0));
     assert_eq!(fs::read(temp.path().join("src/path")).unwrap(), b"data");
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn conflict_choices_are_stable_and_cancel_is_atomic() {
     let temp = tempdir().unwrap();
@@ -196,6 +208,7 @@ fn conflict_choices_are_stable_and_cancel_is_atomic() {
     assert_eq!(fs::read_dir(root).unwrap().count(), 6);
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn interactive_menu_works_in_short_and_unsized_terminals() {
     for size in ["rows 8 cols 80", "rows 0 cols 0"] {
